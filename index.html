@@ -1,0 +1,2666 @@
+Household Accounts PWA — Complete Code & GitHub Setup Guide
+This document contains the complete HTML PWA source code (index.html) and step-by-step instructions to deploy and set up the project on GitHub / GitHub Pages.
+1. Quick GitHub Setup Steps
+1. Create a new repository on GitHub (for example: household-accounts-pwa) and set it to Public (required for free GitHub Pages).
+2. Copy the complete HTML code from Section 2 below and save it on your computer as index.html.
+3. Upload index.html to the root folder of your GitHub repository (or push via Git).
+4. In your GitHub repository, go to Settings > Pages.
+5. Under 'Build and deployment' > 'Source', select 'Deploy from a branch', choose the 'main' branch and '/ (root)' folder, then click Save.
+6. Wait 1–2 minutes for GitHub Pages to publish your live URL (https://<your-username>.github.io/<repo-name>/).
+2. Complete HTML Source Code (Save as index.html)
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0B3D2E" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Household PWA" />
+  <title>Household Accounts — Cloud Multi-Folder PWA</title>
+  <link id="pwaManifestLink" rel="manifest" />
+  <style>
+    :root {
+      --forest: #0B3D2E;
+      --forest-dark: #07291F;
+      --forest-soft: #ECFDF5;
+      --sienna: #7C2D12;
+      --sienna-soft: #FFF7ED;
+      --royal: #1D4ED8;
+      --royal-soft: #EFF6FF;
+      --bg: #F3F4F6;
+      --card: #FFFFFF;
+      --text: #111827;
+      --muted: #6B7280;
+      --border: #E5E7EB;
+      --ok-bg: #DCFCE7;
+      --ok-fg: #166534;
+      --err-bg: #FEE2E2;
+      --err-fg: #991B1B;
+      --warn-bg: #FEF9C3;
+      --warn-fg: #854D0E;
+      --radius: 14px;
+      --shadow: 0 2px 10px rgba(17, 24, 39, 0.06);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 15px;
+      line-height: 1.45;
+      padding-bottom: 92px;
+    }
+
+    .hidden { display: none !important; }
+
+    /* Top App Bar */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: var(--forest);
+      color: #FFFFFF;
+      padding: 12px 16px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14);
+    }
+
+    .topbar.expense-mode { background: var(--sienna); }
+
+    .topbar-inner {
+      max-width: 1120px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand-title {
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: 0.2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .brand-sub {
+      font-size: 11px;
+      opacity: 0.85;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .pill-btn {
+      background: rgba(255, 255, 255, 0.14);
+      color: #FFFFFF;
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .pill-btn:hover { background: rgba(255, 255, 255, 0.24); }
+
+    .user-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      background: rgba(255, 255, 255, 0.14);
+      padding: 4px 10px 4px 5px;
+      border-radius: 999px;
+      font-size: 12px;
+      max-width: 210px;
+    }
+
+    .user-avatar {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: #FFFFFF;
+      color: var(--forest);
+      font-weight: 700;
+      font-size: 11px;
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .user-avatar img { width: 100%; height: 100%; object-fit: cover; }
+
+    .user-name-txt {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Main Container */
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 14px;
+    }
+
+    /* Auth Screen */
+    .auth-wrap {
+      min-height: calc(100vh - 90px);
+      display: grid;
+      place-items: center;
+      padding: 16px;
+    }
+
+    .auth-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 26px 22px;
+      max-width: 440px;
+      width: 100%;
+      box-shadow: var(--shadow);
+      text-align: center;
+    }
+
+    .auth-badge {
+      display: inline-block;
+      background: var(--forest-soft);
+      color: var(--forest);
+      font-weight: 700;
+      font-size: 12px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+
+    .auth-card h1 {
+      margin: 0 0 8px;
+      font-size: 22px;
+      color: var(--forest);
+    }
+
+    .auth-card p {
+      margin: 0 0 18px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .google-btn {
+      width: 100%;
+      background: var(--forest);
+      color: #FFFFFF;
+      border: 0;
+      border-radius: 10px;
+      padding: 12px 16px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    .google-btn:hover { background: var(--forest-dark); }
+
+    .demo-btn {
+      width: 100%;
+      margin-top: 10px;
+      background: #F9FAFB;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    /* Folder Header & Grid */
+    .section-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .section-title {
+      margin: 0;
+      font-size: 19px;
+      font-weight: 700;
+      color: var(--forest);
+    }
+
+    .section-sub {
+      margin: 2px 0 0;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .folder-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+      gap: 14px;
+    }
+
+    .folder-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+      cursor: pointer;
+      transition: transform 0.14s ease, border-color 0.14s ease;
+    }
+
+    .folder-card:hover {
+      transform: translateY(-2px);
+      border-color: var(--forest);
+    }
+
+    .folder-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+    }
+
+    .folder-name {
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--text);
+      margin: 0 0 4px;
+    }
+
+    .folder-meta {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .folder-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      background: #F9FAFB;
+      border-radius: 10px;
+      padding: 10px;
+    }
+
+    .f-stat-lbl { font-size: 11px; color: var(--muted); }
+    .f-stat-val { font-size: 13px; font-weight: 700; margin-top: 2px; }
+
+    .folder-foot {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      border-top: 1px solid var(--border);
+      padding-top: 10px;
+    }
+
+    /* Cards, KPIs, Tables */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      box-shadow: var(--shadow);
+      margin-bottom: 14px;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    @media (min-width: 768px) {
+      .kpi-grid { grid-template-columns: repeat(4, 1fr); }
+    }
+
+    .kpi {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      box-shadow: var(--shadow);
+    }
+
+    .kpi.highlight-ok { background: var(--ok-bg); border-color: #BBF7D0; }
+    .kpi.highlight-info { background: var(--royal-soft); border-color: #BFDBFE; }
+
+    .kpi-label { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; }
+    .kpi-val { font-size: 18px; font-weight: 800; margin-top: 4px; color: var(--text); }
+
+    .year-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 14px;
+      margin-bottom: 14px;
+    }
+
+    .year-input {
+      background: var(--warn-bg);
+      color: var(--warn-fg);
+      border: 1px solid #EAB308;
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-weight: 700;
+      font-size: 15px;
+      width: 96px;
+    }
+
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      min-width: 640px;
+    }
+
+    th {
+      background: var(--forest);
+      color: #FFFFFF;
+      font-weight: 700;
+      padding: 9px 10px;
+      text-align: left;
+      white-space: nowrap;
+    }
+
+    th.expense-th { background: var(--sienna); }
+    th.settings-th { background: var(--royal); }
+
+    td {
+      padding: 8px 10px;
+      border-top: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    tr.total-row td {
+      background: #F3F4F6;
+      font-weight: 700;
+    }
+
+    tr.selected-row td {
+      background: #FEF3C7 !important;
+    }
+
+    .num { text-align: right; font-variant-numeric: tabular-nums; }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .badge-active { background: var(--ok-bg); color: var(--ok-fg); }
+    .badge-cancelled { background: var(--err-bg); color: var(--err-fg); }
+
+    /* Buttons & Forms */
+    button { font-family: inherit; }
+
+    .btn {
+      background: var(--forest);
+      color: #FFFFFF;
+      border: 0;
+      border-radius: 9px;
+      padding: 9px 14px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .btn:hover { opacity: 0.94; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-expense { background: var(--sienna); }
+    .btn-royal { background: var(--royal); }
+    .btn-sec { background: #E5E7EB; color: var(--text); }
+    .btn-danger { background: #DC2626; color: #FFFFFF; }
+    .btn-sm { padding: 6px 10px; font-size: 12px; border-radius: 7px; }
+
+    .btn-dashed {
+      width: 100%;
+      background: #FFFFFF;
+      color: #374151;
+      border: 1px dashed #9CA3AF;
+      border-radius: 9px;
+      padding: 9px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      margin-top: 8px;
+    }
+
+    label {
+      display: block;
+      margin: 10px 0 4px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #374151;
+    }
+
+    input, select, textarea {
+      width: 100%;
+      padding: 9px 10px;
+      border: 1px solid #D1D5DB;
+      border-radius: 8px;
+      font-size: 15px;
+      font-family: inherit;
+      background: #FFFFFF;
+      color: var(--text);
+    }
+
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .row-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+
+    @media (max-width: 560px) {
+      .row-2, .row-3 { grid-template-columns: 1fr; }
+    }
+
+    /* Sticky Quick Entry Bar & Bottom Nav */
+    .quick-bar {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 58px;
+      z-index: 35;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(8px);
+      border-top: 1px solid var(--border);
+      padding: 8px 12px;
+    }
+
+    .quick-bar-inner {
+      max-width: 1120px;
+      margin: 0 auto;
+      display: flex;
+      gap: 10px;
+    }
+
+    .quick-bar-inner .btn { flex: 1; padding: 10px 12px; }
+
+    .bottom-nav {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 40;
+      height: 58px;
+      background: #FFFFFF;
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+    }
+
+    .nav-item {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+    }
+
+    .nav-item.active { color: var(--forest); background: var(--forest-soft); }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: rgba(17, 24, 39, 0.55);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+      overflow-y: auto;
+    }
+
+    .modal-card {
+      background: #FFFFFF;
+      border-radius: 16px;
+      width: 100%;
+      max-width: 560px;
+      max-height: 90vh;
+      overflow-y: auto;
+      padding: 18px;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.25);
+    }
+
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+
+    .modal-head h2 { margin: 0; font-size: 18px; }
+
+    .close-x {
+      background: #F3F4F6;
+      border: 0;
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      font-size: 16px;
+      cursor: pointer;
+    }
+
+    .cat-heading {
+      font-size: 15px;
+      font-weight: 700;
+      margin: 14px 0 4px;
+      color: var(--text);
+    }
+
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 4px;
+      border-top: 1px solid var(--border);
+      cursor: pointer;
+    }
+
+    .cb {
+      width: 20px;
+      height: 20px;
+      border: 1.5px solid #9CA3AF;
+      border-radius: 5px;
+      display: inline-grid;
+      place-items: center;
+      font-size: 13px;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+
+    .cb.on {
+      background: var(--sienna);
+      border-color: var(--sienna);
+      color: #FFFFFF;
+    }
+
+    .item-card {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      margin-top: 10px;
+      background: #FAFAFA;
+    }
+
+    .vat-card {
+      background: #F3F4F6;
+      border-color: #D1D5DB;
+    }
+
+    .tot-line {
+      display: flex;
+      justify-content: space-between;
+      padding: 6px 0;
+      border-top: 1px solid var(--border);
+      font-size: 14px;
+    }
+
+    .alert-box {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 9px;
+      font-size: 13px;
+    }
+
+    .alert-ok { background: var(--ok-bg); color: var(--ok-fg); }
+    .alert-err { background: var(--err-bg); color: var(--err-fg); }
+
+    .toast {
+      position: fixed;
+      top: 66px;
+      right: 14px;
+      z-index: 80;
+      background: #111827;
+      color: #FFFFFF;
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-size: 13px;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
+      max-width: 340px;
+    }
+
+    .settings-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+    }
+
+    .tag-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .tag {
+      background: #F3F4F6;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+  <!-- Top Bar -->
+  <header id="topBar" class="topbar">
+    <div class="topbar-inner">
+      <div class="brand-group">
+        <button id="backToFoldersBtn" class="pill-btn hidden" onclick="exitFolder()">← Folders</button>
+        <div style="min-width: 0;">
+          <div id="topTitle" class="brand-title">HOUSEHOLD ACCOUNTS</div>
+          <div id="topSub" class="brand-sub">Multi-Folder Cloud PWA</div>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <button id="syncBtn" class="pill-btn hidden" onclick="manualSync()">↻ Sync</button>
+        <button id="installBtn" class="pill-btn hidden" onclick="installPWA()">⬇ Install</button>
+        <div id="userChip" class="user-chip hidden">
+          <span id="userAvatar" class="user-avatar">U</span>
+          <span id="userNameTxt" class="user-name-txt">User</span>
+        </div>
+        <button id="logoutBtn" class="pill-btn hidden" onclick="signOutAccount()">Sign out</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 1. Sign-In View -->
+  <main id="authView" class="auth-wrap">
+    <div class="auth-card">
+      <div class="auth-badge">CLOUD MULTI-FOLDER PWA</div>
+      <h1>Household Accounts</h1>
+      <p>
+        Sign in with your Gmail account to create separate account folders (with Date &amp; Time),
+        sync across mobile &amp; laptop, and keep chronological dates with sequential receipt numbers.
+      </p>
+      <button class="google-btn" onclick="signInWithGoogle()">
+        <span>Continue with Google (Gmail)</span>
+      </button>
+      <button class="demo-btn" onclick="signInLocalWorkspace()">
+        Use Offline / Local Browser Account (No Firebase Required)
+      </button>
+      <div id="authStatus" class="alert-box alert-err hidden"></div>
+    </div>
+  </main>
+
+  <!-- 2. Multi-Folder Home View -->
+  <main id="foldersView" class="container hidden">
+    <div class="section-head">
+      <div>
+        <h2 class="section-title">Your Account Folders</h2>
+        <div id="folderSummaryLine" class="section-sub">Create separate folders for household, personal, or shared funds</div>
+      </div>
+      <button class="btn" onclick="openCreateFolderModal()">+ Create New Folder</button>
+    </div>
+
+    <div id="folderGrid" class="folder-grid"></div>
+  </main>
+
+  <!-- 3. Active Folder Workspace -->
+  <main id="folderWorkspace" class="container hidden">
+    <div class="card" style="padding: 12px 14px;">
+      <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px;">
+        <div>
+          <div id="activeFolderTitle" style="font-size:18px; font-weight:800; color:var(--forest);"></div>
+          <div id="activeFolderMeta" style="font-size:12px; color:var(--muted);"></div>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-sm" onclick="openDepositModal()">+ New Deposit</button>
+          <button class="btn btn-expense btn-sm" onclick="openExpenseModal()">- New Expense</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tab A: Dashboard -->
+    <section id="tabDashboard">
+      <div class="year-bar">
+        <div style="font-weight:700; color:var(--forest);">MONTHLY ACCOUNT DASHBOARD</div>
+        <div style="display:flex; align-items:center; gap:8px;">
+          <label for="dashYear" style="margin:0;">Year (change this):</label>
+          <input id="dashYear" class="year-input" type="number" min="2000" max="2100" onchange="renderAll()" />
+        </div>
+      </div>
+
+      <div id="kpiGrid" class="kpi-grid"></div>
+
+      <div class="card">
+        <h3 style="margin:0 0 10px; font-size:16px; color:var(--forest);">Month-wise Summary</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Month</th>
+                <th class="num">Deposit</th>
+                <th class="num">Expense</th>
+                <th class="num">Net</th>
+                <th class="num">Running Balance</th>
+              </tr>
+            </thead>
+            <tbody id="monthSummaryBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 style="margin:0 0 10px; font-size:16px; color:var(--forest);">Expense by Category (Amount)</h3>
+        <div class="table-wrap"><table id="catMatrixTable"></table></div>
+      </div>
+
+      <div class="card">
+        <h3 style="margin:0 0 10px; font-size:16px; color:var(--forest);">Quantity Purchased by Item (kg+g &amp; dozen+pcs merged)</h3>
+        <div class="table-wrap"><table id="qtyMatrixTable"></table></div>
+      </div>
+
+      <div class="card">
+        <h3 style="margin:0 0 10px; font-size:16px; color:var(--forest);">Spending by Item (Amount)</h3>
+        <div class="table-wrap"><table id="itemMatrixTable"></table></div>
+      </div>
+
+      <div class="card">
+        <h3 style="margin:0 0 10px; font-size:16px; color:var(--forest);">Payment Method Summary</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Payment Method</th>
+                <th class="num">Deposit (Year)</th>
+                <th class="num">Expense (Year)</th>
+                <th class="num">Net (Year)</th>
+                <th class="num">Net (All Time)</th>
+              </tr>
+            </thead>
+            <tbody id="methodSummaryBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab B: Deposit Ledger -->
+    <section id="tabDeposits" class="hidden">
+      <div class="card">
+        <div class="section-head">
+          <div>
+            <h3 style="margin:0; font-size:17px; color:var(--forest);">Deposit Ledger</h3>
+            <div class="section-sub">Sorted chronologically by Date with sequential DEP receipt numbers</div>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn btn-danger btn-sm" onclick="toggleSelectedStatus('deposit')">Toggle Selected Status</button>
+            <button class="btn btn-sec btn-sm" onclick="exportLedgerCSV('deposit')">Export CSV</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Select</th>
+                <th>Receipt No</th>
+                <th>Date</th>
+                <th>Payer Name</th>
+                <th>Category</th>
+                <th class="num">Amount</th>
+                <th>Payment Method</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="depositTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab C: Expense Ledger -->
+    <section id="tabExpenses" class="hidden">
+      <div class="card">
+        <div class="section-head">
+          <div>
+            <h3 style="margin:0; font-size:17px; color:var(--sienna);">Expense Ledger</h3>
+            <div class="section-sub">Sorted chronologically by Date with sequential EXP receipt numbers</div>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn btn-danger btn-sm" onclick="toggleSelectedStatus('expense')">Toggle Selected Status</button>
+            <button class="btn btn-sec btn-sm" onclick="exportLedgerCSV('expense')">Export CSV</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th class="expense-th">Select</th>
+                <th class="expense-th">Receipt No</th>
+                <th class="expense-th">Date</th>
+                <th class="expense-th">Payer Name</th>
+                <th class="expense-th">Category</th>
+                <th class="expense-th">Item</th>
+                <th class="expense-th num">Quantity</th>
+                <th class="expense-th">Unit</th>
+                <th class="expense-th num">Amount</th>
+                <th class="expense-th">Payment Method</th>
+                <th class="expense-th">Status</th>
+              </tr>
+            </thead>
+            <tbody id="expenseTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab D: Folder Settings -->
+    <section id="tabSettings" class="hidden">
+      <div class="card">
+        <h3 style="margin:0 0 8px; font-size:17px; color:var(--royal);">Folder Settings</h3>
+        <div class="row-2">
+          <div>
+            <label>Folder / Account Name</label>
+            <input id="setFolderName" type="text" />
+          </div>
+          <div>
+            <label>Default Payer Name</label>
+            <input id="setDefaultPayer" type="text" />
+          </div>
+        </div>
+        <div class="row-2">
+          <div>
+            <label>Opening Balance (Start)</label>
+            <input id="setOpeningBalance" type="number" step="0.01" />
+          </div>
+          <div>
+            <label>Created Date &amp; Time</label>
+            <input id="setCreatedAtDisplay" type="text" readonly style="background:#F9FAFB;" />
+          </div>
+        </div>
+        <label>Notes / Purpose</label>
+        <input id="setFolderNote" type="text" placeholder="e.g. Monthly home grocery or friend expense fund" />
+        <div style="margin-top:12px; display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-royal" onclick="saveFolderSettings()">Save Folder Settings</button>
+          <button class="btn btn-danger" onclick="deleteCurrentFolder()">Delete Folder</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 style="margin:0 0 10px; font-size:16px; color:var(--royal);">Categories, Items, Units &amp; Payment Methods</h3>
+        <div class="settings-grid">
+          <div>
+            <strong>Deposit Categories</strong>
+            <div id="listDepCats" class="tag-list"></div>
+          </div>
+          <div>
+            <strong>Expense Categories</strong>
+            <div id="listExpCats" class="tag-list"></div>
+          </div>
+          <div>
+            <strong>Payment Methods</strong>
+            <div id="listMethods" class="tag-list"></div>
+          </div>
+          <div>
+            <strong>Units</strong>
+            <div id="listUnits" class="tag-list"></div>
+          </div>
+        </div>
+        <div style="margin-top:14px;">
+          <strong>Expense Items (Default Unit + Category)</strong>
+          <div id="listItems" class="tag-list"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Sticky Quick Action Bar inside Folder -->
+  <div id="quickActionBar" class="quick-bar hidden">
+    <div class="quick-bar-inner">
+      <button class="btn" onclick="openDepositModal()">+ New Deposit</button>
+      <button class="btn btn-expense" onclick="openExpenseModal()">- New Expense</button>
+    </div>
+  </div>
+
+  <!-- Bottom Navigation inside Folder -->
+  <nav id="bottomNav" class="bottom-nav hidden">
+    <button id="navDashboard" class="nav-item active" onclick="switchTab('dashboard')">📊<span>Dashboard</span></button>
+    <button id="navDeposits" class="nav-item" onclick="switchTab('deposits')">💰<span>Deposits</span></button>
+    <button id="navExpenses" class="nav-item" onclick="switchTab('expenses')">🛒<span>Expenses</span></button>
+    <button id="navSettings" class="nav-item" onclick="switchTab('settings')">⚙️<span>Settings</span></button>
+  </nav>
+
+  <!-- Create Folder Modal -->
+  <div id="folderModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 style="color:var(--forest);">Create New Account Folder</h2>
+        <button class="close-x" onclick="closeModal('folderModal')">✕</button>
+      </div>
+      <label>Folder Name</label>
+      <input id="newFolderName" type="text" placeholder="e.g. Home Account / Friend Expense Fund" />
+      <div class="row-2">
+        <div>
+          <label>Date</label>
+          <input id="newFolderDate" type="date" />
+        </div>
+        <div>
+          <label>Time</label>
+          <input id="newFolderTime" type="time" step="1" />
+        </div>
+      </div>
+      <div class="row-2">
+        <div>
+          <label>Opening Balance</label>
+          <input id="newFolderOpening" type="number" step="0.01" placeholder="0.00" />
+        </div>
+        <div>
+          <label>Default Payer Name</label>
+          <input id="newFolderPayer" type="text" value="Self" />
+        </div>
+      </div>
+      <label>Note (Optional)</label>
+      <input id="newFolderNote" type="text" placeholder="Short description of this account folder" />
+      <div id="folderModalErr" class="alert-box alert-err hidden"></div>
+      <div style="margin-top:14px; display:flex; gap:8px;">
+        <button class="btn" onclick="createFolder()">Create Folder</button>
+        <button class="btn btn-sec" onclick="closeModal('folderModal')">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Deposit Modal -->
+  <div id="depositModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 style="color:var(--forest);">New Deposit</h2>
+        <button class="close-x" onclick="closeModal('depositModal')">✕</button>
+      </div>
+      <div class="row-2">
+        <div>
+          <label>Date</label>
+          <input id="depDate" type="date" />
+        </div>
+        <div>
+          <label>Payer Name</label>
+          <input id="depPayer" type="text" />
+        </div>
+      </div>
+      <label>Category</label>
+      <select id="depCat" onchange="toggleNewInput('depCat', 'depCatNew')"></select>
+      <input id="depCatNew" class="hidden" placeholder="Type new category name" style="margin-top:6px;" />
+
+      <div class="row-2">
+        <div>
+          <label>Amount</label>
+          <input id="depAmount" type="number" min="0" step="0.01" />
+        </div>
+        <div>
+          <label>Payment Method</label>
+          <select id="depMethod" onchange="toggleNewInput('depMethod', 'depMethodNew')"></select>
+        </div>
+      </div>
+      <input id="depMethodNew" class="hidden" placeholder="Type new payment method" style="margin-top:6px;" />
+
+      <div id="depMsg" class="alert-box hidden"></div>
+      <div style="margin-top:14px; display:flex; gap:8px;">
+        <button id="saveDepBtn" class="btn" onclick="saveDeposit()">Save</button>
+        <button class="btn btn-sec" onclick="closeModal('depositModal')">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2-Step Expense Modal -->
+  <div id="expenseModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 style="color:var(--sienna);">New Expense</h2>
+        <button class="close-x" onclick="closeModal('expenseModal')">✕</button>
+      </div>
+
+      <!-- Step 1 -->
+      <div id="expStep1">
+        <div style="color:var(--muted); font-size:13px; margin-bottom:6px;">Step 1: Tick saved items or create your own category &amp; items (past dates auto-sort by date).</div>
+        <div id="expChecklist"></div>
+        <button class="btn-dashed" onclick="toggleAddCatBox()">+ New category</button>
+        <div id="expAddCatBox" class="item-card hidden">
+          <input id="expNewCatInput" placeholder="Type new category name" />
+          <button class="btn btn-expense btn-sm" style="margin-top:8px;" onclick="addExpenseCategory()">Add category</button>
+        </div>
+        <div id="expMsg1" class="alert-box hidden"></div>
+        <div style="margin-top:14px; display:flex; gap:8px; flex-wrap:wrap;">
+          <button id="expNextBtn" class="btn btn-expense" onclick="goExpenseStep2()">OK (0 selected)</button>
+          <button class="btn btn-sec" onclick="startBlankExpenseStep2()">+ Enter Custom Rows Directly</button>
+          <button class="btn btn-sec" onclick="closeModal('expenseModal')">Close</button>
+        </div>
+      </div>
+
+      <!-- Step 2 -->
+      <div id="expStep2" class="hidden">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+          <span style="color:var(--muted); font-size:13px;">Step 2: Enter Quantity, Unit &amp; Amount</span>
+          <button class="btn btn-sec btn-sm" onclick="backToExpenseStep1()">← Back</button>
+        </div>
+
+        <div class="row-3">
+          <div>
+            <label>Date</label>
+            <input id="expDate" type="date" />
+          </div>
+          <div>
+            <label>Payer</label>
+            <input id="expPayer" type="text" />
+          </div>
+          <div>
+            <label>Payment</label>
+            <select id="expMethod" onchange="toggleNewInput('expMethod', 'expMethodNew')"></select>
+          </div>
+        </div>
+        <input id="expMethodNew" class="hidden" placeholder="Type new payment method" style="margin-top:6px;" />
+
+        <div id="expRowsContainer"></div>
+        <button class="btn-dashed" onclick="addExpenseRow()">+ Add row</button>
+        <div id="expVatContainer"></div>
+
+        <div style="margin-top:12px;">
+          <div class="tot-line"><span>Items</span><span id="expSumItems">0.00</span></div>
+          <div class="tot-line"><span>VAT</span><span id="expSumVat">0.00</span></div>
+          <div class="tot-line"><strong>Total paid</strong><strong id="expSumTotal">0.00</strong></div>
+        </div>
+
+        <div id="expMsg2" class="alert-box hidden"></div>
+        <div style="margin-top:14px; display:flex; gap:8px;">
+          <button id="expSaveBtn" class="btn btn-expense" onclick="saveExpenseBatch()">Save all</button>
+          <button class="btn btn-sec" onclick="closeModal('expenseModal')">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <datalist id="expCatDatalist"></datalist>
+  <div id="toastBox" class="toast hidden"></div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import {
+      getAuth,
+      GoogleAuthProvider,
+      signInWithPopup,
+      signOut,
+      onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import {
+      getFirestore,
+      collection,
+      doc,
+      getDocs,
+      setDoc,
+      deleteDoc
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    // =========================================================================
+    // 1. REPLACE WITH YOUR FIREBASE PROJECT CONFIG TO ENABLE GOOGLE SIGN-IN
+    // =========================================================================
+    const FIREBASE_CONFIG = {
+      apiKey: "YOUR_FIREBASE_API_KEY",
+      authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
+      projectId: "YOUR_PROJECT_ID",
+      storageBucket: "YOUR_PROJECT_ID.appspot.com",
+      messagingSenderId: "YOUR_SENDER_ID",
+      appId: "YOUR_APP_ID"
+    };
+
+    const APP_CFG = {
+      DEP_PREFIX: "DEP-",
+      EXP_PREFIX: "EXP-",
+      NUM_DIGITS: 5,
+      VAT_NAME: "VAT",
+      ACTIVE: "ACTIVE",
+      CANCELLED: "CANCELLED",
+      MONTHS: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
+      MON: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
+      DEFAULT_UNITS: ["kg", "g", "litre", "pcs", "dozen", "pack", "bottle"]
+    };
+
+    const hasFirebaseConfig = FIREBASE_CONFIG.apiKey && !FIREBASE_CONFIG.apiKey.startsWith("YOUR_");
+    let fbApp = null;
+    let fbAuth = null;
+    let fbDb = null;
+
+    if (hasFirebaseConfig) {
+      try {
+        fbApp = initializeApp(FIREBASE_CONFIG);
+        fbAuth = getAuth(fbApp);
+        fbDb = getFirestore(fbApp);
+      } catch (e) {
+        console.warn("Firebase init fallback:", e);
+      }
+    }
+
+    // Dynamic PWA Manifest so browser supports Add to Home Screen
+    const manifestObj = {
+      name: "Household Accounts PWA",
+      short_name: "Household PWA",
+      start_url: "./",
+      display: "standalone",
+      background_color: "#0B3D2E",
+      theme_color: "#0B3D2E",
+      icons: [
+        {
+          src: "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><rect width="128" height="128" rx="24" fill="#0B3D2E"/><text x="64" y="82" text-anchor="middle" font-size="60" fill="#FFFFFF" font-family="Arial">৳</text></svg>'),
+          sizes: "128x128",
+          type: "image/svg+xml"
+        }
+      ]
+    };
+    document.getElementById("pwaManifestLink").href = URL.createObjectURL(
+      new Blob([JSON.stringify(manifestObj)], { type: "application/manifest+json" })
+    );
+
+    let deferredInstallPrompt = null;
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      document.getElementById("installBtn").classList.remove("hidden");
+    });
+
+    window.installPWA = async function () {
+      if (!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      await deferredInstallPrompt.userChoice;
+      deferredInstallPrompt = null;
+      document.getElementById("installBtn").classList.add("hidden");
+    };
+
+    // Application State
+    let currentUser = null; // { uid, name, email, photoURL, mode: 'firebase' | 'local' }
+    let folders = [];
+    let activeFolderId = null;
+    let activeTab = "dashboard";
+    let selectedDepositIds = new Set();
+    let selectedExpenseIds = new Set();
+
+    // Expense 2-step state
+    let expSelectedMap = {};
+    let expVatOn = false;
+    let expRows = [];
+    let expRowSeq = 0;
+
+    function todayISO() {
+      const d = new Date();
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      return `${y}-${m}-${day}`;
+    }
+
+    function nowTimeStr() {
+      const d = new Date();
+      return d.toTimeString().slice(0, 8);
+    }
+
+    function fmtDateDisplay(isoDate) {
+      if (!isoDate) return "";
+      const parts = String(isoDate).split("-");
+      if (parts.length !== 3) return isoDate;
+      const y = Number(parts[0]);
+      const m = Number(parts[1]) - 1;
+      const day = String(Number(parts[2])).padStart(2, "0");
+      return `${day}-${APP_CFG.MON[m] || parts[1]}-${y}`;
+    }
+
+    function fmtMoney(n) {
+      const val = Number(n) || 0;
+      return val.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+    }
+
+    function esc(s) {
+      return String(s ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function isVat(str) {
+      return String(str || "").trim().toLowerCase() === APP_CFG.VAT_NAME.toLowerCase();
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toastBox");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => el.classList.add("hidden"), 3000);
+    }
+
+    function makeDefaultFolder(name, date, time, openingBalance, defaultPayer, note) {
+      return {
+        id: "fld_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7),
+        name: name || "My Household Account",
+        createdDate: date || todayISO(),
+        createdTime: time || nowTimeStr(),
+        openingBalance: Number(openingBalance) || 0,
+        defaultPayer: (defaultPayer || "Self").trim() || "Self",
+        note: (note || "").trim(),
+        depositCategories: [],
+        expenseCategories: [],
+        paymentMethods: [],
+        units: APP_CFG.DEFAULT_UNITS.slice(),
+        items: [],
+        deposits: [],
+        expenses: []
+      };
+    }
+
+    function localStorageKey() {
+      return "household_pwa_user_" + (currentUser ? currentUser.uid : "guest");
+    }
+
+    function saveLocalCache() {
+      if (!currentUser) return;
+      localStorage.setItem(localStorageKey(), JSON.stringify(folders));
+    }
+
+    function loadLocalCache() {
+      if (!currentUser) return [];
+      try {
+        const raw = localStorage.getItem(localStorageKey());
+        if (!raw) return [];
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
+    }
+
+    async function persistFolder(folder) {
+      saveLocalCache();
+      if (currentUser && currentUser.mode === "firebase" && fbDb) {
+        try {
+          await setDoc(doc(fbDb, "users", currentUser.uid, "folders", folder.id), folder);
+        } catch (err) {
+          console.error("Cloud save failed:", err);
+          showToast("Saved locally; cloud sync will retry.");
+        }
+      }
+    }
+
+    async function removeFolderCloud(folderId) {
+      saveLocalCache();
+      if (currentUser && currentUser.mode === "firebase" && fbDb) {
+        try {
+          await deleteDoc(doc(fbDb, "users", currentUser.uid, "folders", folderId));
+        } catch (err) {
+          console.error("Cloud delete failed:", err);
+        }
+      }
+    }
+
+    async function loadUserFolders() {
+      const cached = loadLocalCache();
+      if (currentUser && currentUser.mode === "firebase" && fbDb) {
+        try {
+          const snap = await getDocs(collection(fbDb, "users", currentUser.uid, "folders"));
+          const cloudList = [];
+          snap.forEach((docSnap) => {
+            cloudList.push(docSnap.data());
+          });
+          if (cloudList.length > 0) {
+            folders = cloudList;
+            saveLocalCache();
+            return;
+          }
+          if (cached.length > 0) {
+            folders = cached;
+            for (const f of folders) {
+              await setDoc(doc(fbDb, "users", currentUser.uid, "folders", f.id), f);
+            }
+            return;
+          }
+        } catch (err) {
+          console.warn("Firestore read fallback:", err);
+          if (cached.length > 0) {
+            folders = cached;
+            return;
+          }
+        }
+      } else if (cached.length > 0) {
+        folders = cached;
+        return;
+      }
+
+      // First-time default folders
+      const starter = [
+        makeDefaultFolder("Home / Household Account", todayISO(), nowTimeStr(), 0, "Self", "Main daily household deposit & grocery tracker"),
+        makeDefaultFolder("Shared / Friend Expense Fund", todayISO(), nowTimeStr(), 0, "Self", "Expenses tracked from funds given by others")
+      ];
+      folders = starter;
+      for (const f of folders) {
+        await persistFolder(f);
+      }
+    }
+
+    // Auth handlers
+    window.signInWithGoogle = async function () {
+      const errBox = document.getElementById("authStatus");
+      errBox.classList.add("hidden");
+
+      if (!hasFirebaseConfig || !fbAuth) {
+        errBox.textContent = "Firebase config has placeholder keys. Opening local workspace—or paste your Firebase config inside FIREBASE_CONFIG for live Google login.";
+        errBox.classList.remove("hidden");
+        signInLocalWorkspace();
+        return;
+      }
+
+      try {
+        const provider = new GoogleAuthProvider();
+        await signInWithPopup(fbAuth, provider);
+      } catch (err) {
+        errBox.textContent = "Google Sign-In failed: " + (err.message || err);
+        errBox.classList.remove("hidden");
+      }
+    };
+
+    window.signInLocalWorkspace = async function () {
+      currentUser = {
+        uid: "local_gmail_user",
+        name: "Household User",
+        email: "local-account@gmail.com",
+        photoURL: "",
+        mode: "local"
+      };
+      await onUserSignedIn();
+    };
+
+    window.signOutAccount = async function () {
+      if (currentUser && currentUser.mode === "firebase" && fbAuth) {
+        await signOut(fbAuth);
+      }
+      currentUser = null;
+      activeFolderId = null;
+      updateChrome();
+    };
+
+    window.manualSync = async function () {
+      if (!currentUser) return;
+      showToast("Syncing folders...");
+      await loadUserFolders();
+      renderAll();
+      showToast("Synced!");
+    };
+
+    if (fbAuth) {
+      onAuthStateChanged(fbAuth, async (user) => {
+        if (user) {
+          currentUser = {
+            uid: user.uid,
+            name: user.displayName || user.email || "Gmail User",
+            email: user.email || "",
+            photoURL: user.photoURL || "",
+            mode: "firebase"
+          };
+          await onUserSignedIn();
+        } else if (currentUser && currentUser.mode === "firebase") {
+          currentUser = null;
+          activeFolderId = null;
+          updateChrome();
+        }
+      });
+    }
+
+    async function onUserSignedIn() {
+      await loadUserFolders();
+      const curYear = new Date().getFullYear();
+      const yearEl = document.getElementById("dashYear");
+      if (!yearEl.value) yearEl.value = String(curYear);
+      updateChrome();
+      renderAll();
+    }
+
+    // Chronological Date Sorting + Receipt Re-numbering (DEP-00001, EXP-00001)
+    function sortAndRenumberFolderLedger(folder, type) {
+      const isDep = type === "deposit";
+      const list = isDep ? folder.deposits : folder.expenses;
+      const prefix = isDep ? APP_CFG.DEP_PREFIX : APP_CFG.EXP_PREFIX;
+
+      list.sort((a, b) => {
+        const da = String(a.date || "");
+        const db = String(b.date || "");
+        if (da !== db) return da.localeCompare(db);
+        return String(a.createdAt || "").localeCompare(String(b.createdAt || ""));
+      });
+
+      list.forEach((rec, idx) => {
+        rec.receiptNo = prefix + String(idx + 1).padStart(APP_CFG.NUM_DIGITS, "0");
+      });
+    }
+
+    function getActiveFolder() {
+      return folders.find((f) => f.id === activeFolderId) || null;
+    }
+
+    // Folder Management
+    window.openCreateFolderModal = function () {
+      document.getElementById("newFolderName").value = "";
+      document.getElementById("newFolderDate").value = todayISO();
+      document.getElementById("newFolderTime").value = nowTimeStr();
+      document.getElementById("newFolderOpening").value = "";
+      document.getElementById("newFolderPayer").value = "Self";
+      document.getElementById("newFolderNote").value = "";
+      document.getElementById("folderModalErr").classList.add("hidden");
+      document.getElementById("folderModal").classList.remove("hidden");
+    };
+
+    window.createFolder = async function () {
+      const name = document.getElementById("newFolderName").value.trim();
+      const date = document.getElementById("newFolderDate").value || todayISO();
+      const time = document.getElementById("newFolderTime").value || nowTimeStr();
+      const opening = Number(document.getElementById("newFolderOpening").value) || 0;
+      const payer = document.getElementById("newFolderPayer").value.trim() || "Self";
+      const note = document.getElementById("newFolderNote").value.trim();
+      const errEl = document.getElementById("folderModalErr");
+
+      if (!name) {
+        errEl.textContent = "Please enter a folder name.";
+        errEl.classList.remove("hidden");
+        return;
+      }
+
+      const folder = makeDefaultFolder(name, date, time, opening, payer, note);
+      folders.unshift(folder);
+      await persistFolder(folder);
+      closeModal("folderModal");
+      renderFolders();
+      showToast(`Folder "${name}" created.`);
+    };
+
+    window.openFolder = function (folderId) {
+      activeFolderId = folderId;
+      activeTab = "dashboard";
+      selectedDepositIds.clear();
+      selectedExpenseIds.clear();
+      switchTab("dashboard");
+      updateChrome();
+      renderAll();
+    };
+
+    window.exitFolder = function () {
+      activeFolderId = null;
+      updateChrome();
+      renderFolders();
+    };
+
+    window.saveFolderSettings = async function () {
+      const folder = getActiveFolder();
+      if (!folder) return;
+      const name = document.getElementById("setFolderName").value.trim();
+      if (!name) {
+        showToast("Folder name cannot be empty.");
+        return;
+      }
+      folder.name = name;
+      folder.defaultPayer = document.getElementById("setDefaultPayer").value.trim() || "Self";
+      folder.openingBalance = Number(document.getElementById("setOpeningBalance").value) || 0;
+      folder.note = document.getElementById("setFolderNote").value.trim();
+      await persistFolder(folder);
+      updateChrome();
+      renderAll();
+      showToast("Folder settings saved.");
+    };
+
+    window.deleteCurrentFolder = async function () {
+      const folder = getActiveFolder();
+      if (!folder) return;
+      if (folders.length <= 1) {
+        showToast("Keep at least one folder.");
+        return;
+      }
+      if (!confirm(`Delete folder "${folder.name}" and all its entries?`)) return;
+      folders = folders.filter((f) => f.id !== folder.id);
+      await removeFolderCloud(folder.id);
+      activeFolderId = null;
+      updateChrome();
+      renderFolders();
+      showToast("Folder deleted.");
+    };
+
+    // Navigation & Chrome
+    window.switchTab = function (tab) {
+      activeTab = tab;
+      document.getElementById("tabDashboard").classList.toggle("hidden", tab !== "dashboard");
+      document.getElementById("tabDeposits").classList.toggle("hidden", tab !== "deposits");
+      document.getElementById("tabExpenses").classList.toggle("hidden", tab !== "expenses");
+      document.getElementById("tabSettings").classList.toggle("hidden", tab !== "settings");
+
+      ["dashboard", "deposits", "expenses", "settings"].forEach((t) => {
+        const cap = t.charAt(0).toUpperCase() + t.slice(1);
+        document.getElementById("nav" + cap).classList.toggle("active", t === tab);
+      });
+
+      const topBar = document.getElementById("topBar");
+      topBar.classList.toggle("expense-mode", tab === "expenses");
+    };
+
+    function updateChrome() {
+      const isSignedIn = Boolean(currentUser);
+      const inFolder = isSignedIn && Boolean(activeFolderId);
+      const folder = getActiveFolder();
+
+      document.getElementById("authView").classList.toggle("hidden", isSignedIn);
+      document.getElementById("foldersView").classList.toggle("hidden", !isSignedIn || inFolder);
+      document.getElementById("folderWorkspace").classList.toggle("hidden", !inFolder);
+      document.getElementById("quickActionBar").classList.toggle("hidden", !inFolder);
+      document.getElementById("bottomNav").classList.toggle("hidden", !inFolder);
+
+      document.getElementById("backToFoldersBtn").classList.toggle("hidden", !inFolder);
+      document.getElementById("syncBtn").classList.toggle("hidden", !isSignedIn);
+      document.getElementById("userChip").classList.toggle("hidden", !isSignedIn);
+      document.getElementById("logoutBtn").classList.toggle("hidden", !isSignedIn);
+
+      if (isSignedIn) {
+        document.getElementById("userNameTxt").textContent = currentUser.name;
+        const avatar = document.getElementById("userAvatar");
+        if (currentUser.photoURL) {
+          avatar.innerHTML = `<img src="${esc(currentUser.photoURL)}" alt="avatar" />`;
+        } else {
+          avatar.textContent = (currentUser.name || "U").charAt(0).toUpperCase();
+        }
+      }
+
+      if (inFolder && folder) {
+        document.getElementById("topTitle").textContent = folder.name.toUpperCase();
+        document.getElementById("topSub").textContent = `Created: ${fmtDateDisplay(folder.createdDate)} • ${folder.createdTime}`;
+      } else {
+        document.getElementById("topTitle").textContent = "HOUSEHOLD ACCOUNTS";
+        document.getElementById("topSub").textContent = isSignedIn ? `${currentUser.email} • Cloud Multi-Folder PWA` : "Sign in with Gmail";
+      }
+    }
+
+    window.closeModal = function (id) {
+      document.getElementById(id).classList.add("hidden");
+    };
+
+    window.toggleNewInput = function (selectId, inputId) {
+      const sel = document.getElementById(selectId);
+      const inp = document.getElementById(inputId);
+      inp.classList.toggle("hidden", sel.value !== "_new_");
+    };
+
+    function populateSelectWithNew(selectId, values, selectedVal) {
+      const sel = document.getElementById(selectId);
+      sel.innerHTML = "";
+      values.forEach((v) => {
+        const opt = document.createElement("option");
+        opt.value = v;
+        opt.textContent = v;
+        sel.appendChild(opt);
+      });
+      const addOpt = document.createElement("option");
+      addOpt.value = "_new_";
+      addOpt.textContent = "+ Add new...";
+      sel.appendChild(addOpt);
+
+      if (selectedVal && values.includes(selectedVal)) {
+        sel.value = selectedVal;
+      } else if (values.length > 0) {
+        sel.value = values[0];
+      }
+    }
+
+    // Deposit Entry
+    window.openDepositModal = function () {
+      const folder = getActiveFolder();
+      if (!folder) return;
+      document.getElementById("depDate").value = todayISO();
+      document.getElementById("depPayer").value = folder.defaultPayer || "Self";
+      document.getElementById("depAmount").value = "";
+      document.getElementById("depCatNew").value = "";
+      document.getElementById("depMethodNew").value = "";
+      document.getElementById("depCatNew").classList.add("hidden");
+      document.getElementById("depMethodNew").classList.add("hidden");
+      document.getElementById("depMsg").classList.add("hidden");
+
+      populateSelectWithNew("depCat", folder.depositCategories, folder.depositCategories[0]);
+      populateSelectWithNew("depMethod", folder.paymentMethods, folder.paymentMethods[0]);
+      if (!folder.paymentMethods || folder.paymentMethods.length === 0) {
+        document.getElementById("depMethod").value = "_new_";
+        document.getElementById("depMethodNew").classList.remove("hidden");
+        document.getElementById("depMethodNew").placeholder = "Type payment method (e.g. Cash, bKash, Bank)";
+      }
+      document.getElementById("depositModal").classList.remove("hidden");
+    };
+
+    window.saveDeposit = async function () {
+      const folder = getActiveFolder();
+      if (!folder) return;
+
+      const msgEl = document.getElementById("depMsg");
+      msgEl.classList.add("hidden");
+
+      const date = document.getElementById("depDate").value || todayISO();
+      const payer = document.getElementById("depPayer").value.trim() || folder.defaultPayer || "Self";
+      let cat = document.getElementById("depCat").value;
+      if (cat === "_new_") cat = document.getElementById("depCatNew").value.trim();
+
+      let method = document.getElementById("depMethod").value;
+      if (method === "_new_") method = document.getElementById("depMethodNew").value.trim();
+
+      const amount = Number(document.getElementById("depAmount").value);
+      if (!cat) {
+        msgEl.className = "alert-box alert-err";
+        msgEl.textContent = "Please select or type a category.";
+        msgEl.classList.remove("hidden");
+        return;
+      }
+      if (!method) {
+        msgEl.className = "alert-box alert-err";
+        msgEl.textContent = "Please select or type a payment method.";
+        msgEl.classList.remove("hidden");
+        return;
+      }
+      if (!amount || amount <= 0) {
+        msgEl.className = "alert-box alert-err";
+        msgEl.textContent = "Please enter a valid deposit amount.";
+        msgEl.classList.remove("hidden");
+        return;
+      }
+
+      if (!folder.depositCategories.some((c) => c.toLowerCase() === cat.toLowerCase())) {
+        folder.depositCategories.push(cat);
+      }
+      if (!folder.paymentMethods.some((m) => m.toLowerCase() === method.toLowerCase())) {
+        folder.paymentMethods.push(method);
+      }
+
+      const entry = {
+        id: "dep_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+        receiptNo: "",
+        date,
+        payer,
+        category: cat,
+        amount,
+        method,
+        status: APP_CFG.ACTIVE,
+        createdAt: new Date().toISOString()
+      };
+
+      folder.deposits.push(entry);
+      sortAndRenumberFolderLedger(folder, "deposit");
+      await persistFolder(folder);
+      renderAll();
+
+      const updatedEntry = folder.deposits.find((d) => d.id === entry.id);
+      msgEl.className = "alert-box alert-ok";
+      msgEl.innerHTML = `Saved <strong>${esc(updatedEntry.receiptNo)}</strong> on ${esc(fmtDateDisplay(date))} (sorted chronologically).`;
+      msgEl.classList.remove("hidden");
+      document.getElementById("depAmount").value = "";
+    };
+
+    // 2-Step Expense Entry
+    window.openExpenseModal = function () {
+      const folder = getActiveFolder();
+      if (!folder) return;
+      expSelectedMap = {};
+      expVatOn = false;
+      expRows = [];
+      expRowSeq = 0;
+
+      document.getElementById("expStep1").classList.remove("hidden");
+      document.getElementById("expStep2").classList.add("hidden");
+      document.getElementById("expMsg1").classList.add("hidden");
+      document.getElementById("expMsg2").classList.add("hidden");
+      document.getElementById("expAddCatBox").classList.add("hidden");
+      document.getElementById("expNewCatInput").value = "";
+
+      renderExpenseStep1();
+      document.getElementById("expenseModal").classList.remove("hidden");
+    };
+
+    function getCategoryGroups(folder) {
+      const groups = [];
+      const map = {};
+      (folder.expenseCategories || []).forEach((cat) => {
+        if (!isVat(cat) && map[cat] === undefined) {
+          map[cat] = groups.length;
+          groups.push({ name: cat, items: [] });
+        }
+      });
+      (folder.items || []).forEach((it, idx) => {
+        if (isVat(it.name)) return;
+        const cat = it.category || "Grocery";
+        if (map[cat] === undefined) {
+          map[cat] = groups.length;
+          groups.push({ name: cat, items: [] });
+        }
+        groups[map[cat]].items.push({ index: idx, item: it });
+      });
+      return groups;
+    }
+
+    function renderExpenseStep1() {
+      const folder = getActiveFolder();
+      if (!folder) return;
+      const groups = getCategoryGroups(folder);
+      let html = "";
+
+      if (groups.length === 0) {
+        html += `<div class="item-card" style="text-align:center; color:var(--muted); margin-bottom:10px;">
+          No categories or items added yet. Click <strong>+ New category</strong> below to create categories &amp; items, or click <strong>+ Enter Custom Rows Directly</strong> to type items right away.
+        </div>`;
+      }
+
+      groups.forEach((gr, gi) => {
+        html += `<div class="cat-heading">${esc(gr.name)}</div>`;
+        gr.items.forEach(({ index, item }) => {
+          const on = Boolean(expSelectedMap[index]);
+          html += `
+            <div class="check-row" onclick="toggleExpItem(${index})">
+              <span class="cb ${on ? "on" : ""}">${on ? "✓" : ""}</span>
+              <span>${esc(item.name)} <small style="color:var(--muted);">(${esc(item.unit)})</small></span>
+            </div>
+          `;
+        });
+        html += `<div style="color:var(--royal); font-size:12px; font-weight:600; padding:7px 4px; cursor:pointer;" onclick="toggleInlineItemBox(${gi})">+ Add item to ${esc(gr.name)}</div>`;
+        html += `
+          <div id="inlineItemBox_${gi}" class="item-card hidden">
+            <input id="inlineItemName_${gi}" placeholder="New item name" style="margin-bottom:6px;" />
+            <div class="row-2">
+              <select id="inlineItemUnit_${gi}">
+                ${folder.units.map((u) => `<option value="${esc(u)}" ${u === "kg" ? "selected" : ""}>${esc(u)}</option>`).join("")}
+              </select>
+              <button class="btn btn-expense btn-sm" onclick="addInlineItem(${gi})">Add &amp; Tick</button>
+            </div>
+          </div>
+        `;
+      });
+
+      html += `<div class="cat-heading">VAT</div>`;
+      html += `
+        <div class="check-row" onclick="toggleExpVat()">
+          <span class="cb ${expVatOn ? "on" : ""}">${expVatOn ? "✓" : ""}</span>
+          <span>VAT (whole bill, saved as separate line)</span>
+        </div>
+      `;
+
+      document.getElementById("expChecklist").innerHTML = html;
+      updateExpSelectedCount();
+    }
+
+    window.toggleExpItem = function (idx) {
+      expSelectedMap[idx] = !expSelectedMap[idx];
+      renderExpenseStep1();
+    };
+
+    window.toggleExpVat = function () {
+      expVatOn = !expVatOn;
+      updateExpSelectedCount();
+      renderExpenseStep1();
+    };
+
+    function updateExpSelectedCount() {
+      let count = Object.values(expSelectedMap).filter(Boolean).length;
+      if (expVatOn) count += 1;
+      document.getElementById("expNextBtn").textContent = `OK (${count} selected)`;
+    }
+
+    window.toggleAddCatBox = function () {
+      document.getElementById("expAddCatBox").classList.toggle("hidden");
+    };
+
+    window.addExpenseCategory = function () {
+      const folder = getActiveFolder();
+      if (!folder) return;
+      const name = document.getElementById("expNewCatInput").value.trim();
+      const msg1 = document.getElementById("expMsg1");
+      msg1.classList.add("hidden");
+      if (!name || isVat(name)) {
+        msg1.className = "alert-box alert-err";
+        msg1.textContent = "Enter a valid category name (not VAT).";
+        msg1.classList.remove("hidden");
+        return;
+      }
+      if (!folder.expenseCategories.some((c) => c.toLowerCase() === name.toLowerCase())) {
+        folder.expenseCategories.push(name);
+      }
+      document.getElementById("expNewCatInput").value = "";
+      document.getElementById("expAddCatBox").classList.add("hidden");
+      renderExpenseStep1();
+    };
+
+    window.toggleInlineItemBox = function (gi) {
+      document.getElementById("inlineItemBox_" + gi).classList.toggle("hidden");
+    };
+
+    window.addInlineItem = function (gi) {
+      const folder = getActiveFolder();
+      if (!folder) return;
+      const groups = getCategoryGroups(folder);
+      const gr = groups[gi];
+      const name = document.getElementById("inlineItemName_" + gi).value.trim();
+      const unit = document.getElementById("inlineItemUnit_" + gi).value;
+      const msg1 = document.getElementById("expMsg1");
+      msg1.classList.add("hidden");
+
+      if (!name || isVat(name)) {
+        msg1.className = "alert-box alert-err";
+        msg1.textContent = "Enter a valid item name.";
+        msg1.classList.remove("hidden");
+        return;
+      }
+
+      let foundIdx = folder.items.findIndex((it) => it.name.toLowerCase() === name.toLowerCase());
+      if (foundIdx === -1) {
+        folder.items.push({ name, unit, category: gr.name });
+        foundIdx = folder.items.length - 1;
+      }
+      expSelectedMap[foundIdx] = true;
+      renderExpenseStep1();
+    };
+
+    window.startBlankExpenseStep2 = function () {
+      const folder = getActiveFolder();
+      if (!folder) return;
+      document.getElementById("expMsg1").classList.add("hidden");
+      expRows = [{
+        id: ++expRowSeq,
+        fixed: false,
+        item: "",
+        category: folder.expenseCategories[0] || "",
+        unit: folder.units[0] || "pcs",
+        qty: "",
+        amount: ""
+      }];
+      document.getElementById("expStep1").classList.add("hidden");
+      document.getElementById("expStep2").classList.remove("hidden");
+      document.getElementById("expDate").value = todayISO();
+      document.getElementById("expPayer").value = folder.defaultPayer || "Self";
+      document.getElementById("expMethodNew").value = "";
+      document.getElementById("expMethodNew").classList.add("hidden");
+      populateSelectWithNew("expMethod", folder.paymentMethods, folder.paymentMethods[0]);
+      if (!folder.paymentMethods || folder.paymentMethods.length === 0) {
+        document.getElementById("expMethod").value = "_new_";
+        document.getElementById("expMethodNew").classList.remove("hidden");
+        document.getElementById("expMethodNew").placeholder = "Type payment method (e.g. Cash, bKash, Bank)";
+      }
+      renderExpenseRows();
+      renderExpenseVatBox();
+      recalcExpenseTotals();
+    };
+
+    window.goExpenseStep2 = function () {
+      const folder = getActiveFolder();
+      if (!folder) return;
+      const msg1 = document.getElementById("expMsg1");
+      msg1.classList.add("hidden");
+
+      expRows = [];
+      folder.items.forEach((it, idx) => {
+        if (expSelectedMap[idx]) {
+          expRows.push({
+            id: ++expRowSeq,
+            fixed: true,
+            item: it.name,
+            category: it.category || "Grocery",
+            unit: it.unit || folder.units[0] || "pcs",
+            qty: "",
+            amount: ""
+          });
+        }
+      });
+
+      if (expRows.length === 0 && !expVatOn) {
+        msg1.className = "alert-box alert-err";
+        msg1.textContent = "Please tick at least one item or VAT.";
+        msg1.classList.remove("hidden");
+        return;
+      }
+
+      document.getElementById("expStep1").classList.add("hidden");
+      document.getElementById("expStep2").classList.remove("hidden");
+      document.getElementById("expDate").value = todayISO();
+      document.getElementById("expPayer").value = folder.defaultPayer || "Self";
+      document.getElementById("expMethodNew").value = "";
+      document.getElementById("expMethodNew").classList.add("hidden");
+      populateSelectWithNew("expMethod", folder.paymentMethods, folder.paymentMethods[0]);
+      if (!folder.paymentMethods || folder.paymentMethods.length === 0) {
+        document.getElementById("expMethod").value = "_new_";
+        document.getElementById("expMethodNew").classList.remove("hidden");
+        document.getElementById("expMethodNew").placeholder = "Type payment method (e.g. Cash, bKash, Bank)";
+      }
+
+      renderExpenseRows();
+      renderExpenseVatBox();
+      recalcExpenseTotals();
+    };
+
+    window.backToExpenseStep1 = function () {
+      document.getElementById("expStep2").classList.add("hidden");
+      document.getElementById("expStep1").classList.remove("hidden");
+    };
+
+    function renderExpenseRows() {
+      const folder = getActiveFolder();
+      const dl = document.getElementById("expCatDatalist");
+      if (dl && folder) {
+        dl.innerHTML = (folder.expenseCategories || []).map((c) => `<option value="${esc(c)}"></option>`).join("");
+      }
+      const container = document.getElementById("expRowsContainer");
+      container.innerHTML = expRows
+        .map((r) => {
+          return `
+            <div class="item-card" id="expCard_${r.id}">
+              <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:6px;">
+                <div>
+                  ${
+                    r.fixed
+                      ? `<div style="font-weight:700; font-size:16px;">${esc(r.item)}</div><div style="font-size:12px; color:var(--muted);">${esc(r.category)}</div>`
+                      : `<span class="badge" style="background:var(--royal-soft); color:var(--royal);">Custom Row</span>`
+                  }
+                </div>
+                <button class="close-x" style="width:26px; height:26px; font-size:13px;" onclick="removeExpenseRow(${r.id})">✕</button>
+              </div>
+              ${
+                r.fixed
+                  ? ""
+                  : `
+                <div class="row-2">
+                  <div>
+                    <label>Item Name</label>
+                    <input id="rItem_${r.id}" value="${esc(r.item)}" placeholder="e.g. Apple" />
+                  </div>
+                  <div>
+                    <label>Category</label>
+                    <input id="rCat_${r.id}" list="expCatDatalist" value="${esc(r.category)}" placeholder="Type category name" />
+                  </div>
+                </div>
+              `
+              }
+              <div class="row-3">
+                <div>
+                  <label>Qty</label>
+                  <input id="rQty_${r.id}" type="number" min="0" step="0.001" value="${esc(r.qty)}" oninput="syncRowInputs(${r.id})" />
+                </div>
+                <div>
+                  <label>Unit</label>
+                  <select id="rUnit_${r.id}" onchange="syncRowInputs(${r.id})">
+                    ${folder.units.map((u) => `<option value="${esc(u)}" ${u === r.unit ? "selected" : ""}>${esc(u)}</option>`).join("")}
+                  </select>
+                </div>
+                <div>
+                  <label>Amount</label>
+                  <input id="rAmt_${r.id}" type="number" min="0" step="0.01" value="${esc(r.amount)}" oninput="syncRowInputs(${r.id})" />
+                </div>
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+    }
+
+    window.syncRowInputs = function (id) {
+      const row = expRows.find((x) => x.id === id);
+      if (!row) return;
+      row.qty = document.getElementById("rQty_" + id)?.value ?? "";
+      row.unit = document.getElementById("rUnit_" + id)?.value ?? row.unit;
+      row.amount = document.getElementById("rAmt_" + id)?.value ?? "";
+      if (!row.fixed) {
+        row.item = document.getElementById("rItem_" + id)?.value ?? "";
+        row.category = document.getElementById("rCat_" + id)?.value ?? row.category;
+      }
+      recalcExpenseTotals();
+    };
+
+    window.addExpenseRow = function () {
+      const folder = getActiveFolder();
+      expRows.push({
+        id: ++expRowSeq,
+        fixed: false,
+        item: "",
+        category: folder.expenseCategories[0] || "Grocery",
+        unit: folder.units[0] || "pcs",
+        qty: "",
+        amount: ""
+      });
+      renderExpenseRows();
+      recalcExpenseTotals();
+    };
+
+    window.removeExpenseRow = function (id) {
+      expRows = expRows.filter((x) => x.id !== id);
+      renderExpenseRows();
+      recalcExpenseTotals();
+    };
+
+    function renderExpenseVatBox(currentVal = "") {
+      const box = document.getElementById("expVatContainer");
+      if (expVatOn) {
+        box.innerHTML = `
+          <div class="item-card vat-card">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <div>
+                <div style="font-weight:700;">VAT</div>
+                <div style="font-size:12px; color:var(--muted);">Whole bill, saved as separate VAT row</div>
+              </div>
+              <button class="close-x" style="width:26px; height:26px; font-size:13px;" onclick="toggleVatLine(false)">✕</button>
+            </div>
+            <label>VAT Amount</label>
+            <input id="expVatInput" type="number" min="0" step="0.01" value="${esc(currentVal)}" oninput="recalcExpenseTotals()" />
+          </div>
+        `;
+      } else {
+        box.innerHTML = `<button class="btn-dashed" onclick="toggleVatLine(true)">+ Add VAT</button>`;
+      }
+    }
+
+    window.toggleVatLine = function (state) {
+      expVatOn = state;
+      renderExpenseVatBox();
+      recalcExpenseTotals();
+    };
+
+    function recalcExpenseTotals() {
+      let itemsSum = 0;
+      expRows.forEach((r) => {
+        itemsSum += Number(r.amount) || 0;
+      });
+      const vatSum = expVatOn ? Number(document.getElementById("expVatInput")?.value) || 0 : 0;
+      document.getElementById("expSumItems").textContent = fmtMoney(itemsSum);
+      document.getElementById("expSumVat").textContent = fmtMoney(vatSum);
+      document.getElementById("expSumTotal").textContent = fmtMoney(itemsSum + vatSum);
+      const count = expRows.length + (expVatOn ? 1 : 0);
+      document.getElementById("expSaveBtn").textContent = `Save all (${count} entries)`;
+    }
+
+    window.saveExpenseBatch = async function () {
+      const folder = getActiveFolder();
+      if (!folder) return;
+      const msg2 = document.getElementById("expMsg2");
+      msg2.classList.add("hidden");
+
+      const date = document.getElementById("expDate").value || todayISO();
+      const payer = document.getElementById("expPayer").value.trim() || folder.defaultPayer || "Self";
+      let method = document.getElementById("expMethod").value;
+      if (method === "_new_") method = document.getElementById("expMethodNew").value.trim();
+
+      if (!method) {
+        msg2.className = "alert-box alert-err";
+        msg2.textContent = "Please select or type a payment method.";
+        msg2.classList.remove("hidden");
+        return;
+      }
+
+      const validatedLines = [];
+      for (let i = 0; i < expRows.length; i++) {
+        const r = expRows[i];
+        const itemName = (r.fixed ? r.item : (document.getElementById("rItem_" + r.id)?.value || "")).trim();
+        const catName = (r.fixed ? r.category : (document.getElementById("rCat_" + r.id)?.value || "")).trim();
+        const qtyVal = Number(document.getElementById("rQty_" + r.id)?.value);
+        const unitVal = (document.getElementById("rUnit_" + r.id)?.value || r.unit || "").trim();
+        const amtVal = Number(document.getElementById("rAmt_" + r.id)?.value);
+
+        if (!itemName || isVat(itemName)) {
+          msg2.className = "alert-box alert-err";
+          msg2.textContent = `Row ${i + 1}: enter a valid item name.`;
+          msg2.classList.remove("hidden");
+          return;
+        }
+        if (!qtyVal || qtyVal <= 0) {
+          msg2.className = "alert-box alert-err";
+          msg2.textContent = `Row ${i + 1} (${itemName}): enter quantity greater than 0.`;
+          msg2.classList.remove("hidden");
+          return;
+        }
+        if (!amtVal || amtVal <= 0) {
+          msg2.className = "alert-box alert-err";
+          msg2.textContent = `Row ${i + 1} (${itemName}): enter amount greater than 0.`;
+          msg2.classList.remove("hidden");
+          return;
+        }
+
+        validatedLines.push({
+          item: itemName,
+          category: catName || "Grocery",
+          qty: qtyVal,
+          unit: unitVal || "pcs",
+          amount: amtVal
+        });
+      }
+
+      let vatAmt = 0;
+      if (expVatOn) {
+        vatAmt = Number(document.getElementById("expVatInput")?.value);
+        if (!vatAmt || vatAmt <= 0) {
+          msg2.className = "alert-box alert-err";
+          msg2.textContent = "Enter a valid VAT amount or remove the VAT line.";
+          msg2.classList.remove("hidden");
+          return;
+        }
+      }
+
+      if (validatedLines.length === 0 && vatAmt <= 0) {
+        msg2.className = "alert-box alert-err";
+        msg2.textContent = "Nothing to save.";
+        msg2.classList.remove("hidden");
+        return;
+      }
+
+      if (!folder.paymentMethods.some((m) => m.toLowerCase() === method.toLowerCase())) {
+        folder.paymentMethods.push(method);
+      }
+
+      const createdIds = [];
+      const stampBase = new Date().toISOString();
+
+      validatedLines.forEach((line, idx) => {
+        if (!folder.expenseCategories.some((c) => c.toLowerCase() === line.category.toLowerCase())) {
+          folder.expenseCategories.push(line.category);
+        }
+        if (!folder.units.some((u) => u.toLowerCase() === line.unit.toLowerCase())) {
+          folder.units.push(line.unit);
+        }
+        if (!folder.items.some((it) => it.name.toLowerCase() === line.item.toLowerCase())) {
+          folder.items.push({ name: line.item, unit: line.unit, category: line.category });
+        }
+
+        const id = "exp_" + Date.now() + "_" + idx + "_" + Math.random().toString(36).slice(2, 5);
+        createdIds.push(id);
+        folder.expenses.push({
+          id,
+          receiptNo: "",
+          date,
+          payer,
+          category: line.category,
+          item: line.item,
+          qty: line.qty,
+          unit: line.unit,
+          amount: line.amount,
+          method,
+          status: APP_CFG.ACTIVE,
+          createdAt: stampBase + "_" + String(idx).padStart(3, "0")
+        });
+      });
+
+      if (vatAmt > 0) {
+        const vatId = "exp_" + Date.now() + "_vat_" + Math.random().toString(36).slice(2, 5);
+        createdIds.push(vatId);
+        folder.expenses.push({
+          id: vatId,
+          receiptNo: "",
+          date,
+          payer,
+          category: APP_CFG.VAT_NAME,
+          item: APP_CFG.VAT_NAME,
+          qty: "",
+          unit: "",
+          amount: vatAmt,
+          method,
+          status: APP_CFG.ACTIVE,
+          createdAt: stampBase + "_999"
+        });
+      }
+
+      sortAndRenumberFolderLedger(folder, "expense");
+      await persistFolder(folder);
+      renderAll();
+
+      const savedNos = folder.expenses
+        .filter((e) => createdIds.includes(e.id))
+        .map((e) => e.receiptNo);
+
+      msg2.className = "alert-box alert-ok";
+      msg2.innerHTML = `Saved ${savedNos.length} entries (${esc(fmtDateDisplay(date))}): <strong>${esc(savedNos.join(", "))}</strong>.`;
+      msg2.classList.remove("hidden");
+    };
+
+    // Row selection & status toggle
+    window.toggleRowSelect = function (type, id) {
+      const set = type === "deposit" ? selectedDepositIds : selectedExpenseIds;
+      if (set.has(id)) set.delete(id);
+      else set.add(id);
+      renderLedgers(getActiveFolder());
+    };
+
+    window.toggleSelectedStatus = async function (type) {
+      const folder = getActiveFolder();
+      if (!folder) return;
+      const set = type === "deposit" ? selectedDepositIds : selectedExpenseIds;
+      if (set.size === 0) {
+        showToast("Select one or more rows first.");
+        return;
+      }
+      const list = type === "deposit" ? folder.deposits : folder.expenses;
+      list.forEach((row) => {
+        if (set.has(row.id)) {
+          row.status = row.status === APP_CFG.ACTIVE ? APP_CFG.CANCELLED : APP_CFG.ACTIVE;
+        }
+      });
+      set.clear();
+      await persistFolder(folder);
+      renderAll();
+      showToast("Selected row status updated.");
+    };
+
+    // CSV Export
+    window.exportLedgerCSV = function (type) {
+      const folder = getActiveFolder();
+      if (!folder) return;
+      let rows = [];
+      if (type === "deposit") {
+        rows = [["Receipt No", "Date", "Payer Name", "Category", "Amount", "Payment Method", "Status"]];
+        folder.deposits.forEach((d) => {
+          rows.push([d.receiptNo, fmtDateDisplay(d.date), d.payer, d.category, d.amount, d.method, d.status]);
+        });
+      } else {
+        rows = [["Receipt No", "Date", "Payer Name", "Category", "Item", "Quantity", "Unit", "Amount", "Payment Method", "Status"]];
+        folder.expenses.forEach((e) => {
+          rows.push([e.receiptNo, fmtDateDisplay(e.date), e.payer, e.category, e.item, e.qty, e.unit, e.amount, e.method, e.status]);
+        });
+      }
+
+      const csv = "\uFEFF" + rows.map((r) => r.map((c) => `"${String(c ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${folder.name.replace(/\s+/g, "_")}_${type}_${todayISO()}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast("CSV downloaded.");
+    };
+
+    // Unit Merging (kg + g and dozen + pcs)
+    function formatMergedQty(byUnit) {
+      let grams = 0;
+      let pieces = 0;
+      const others = {};
+
+      Object.keys(byUnit).forEach((u) => {
+        const k = String(u).toLowerCase();
+        const v = Number(byUnit[u]) || 0;
+        if (k === "kg") grams += v * 1000;
+        else if (k === "g") grams += v;
+        else if (k === "dozen") pieces += v * 12;
+        else if (k === "pcs" || k === "piece" || k === "pieces") pieces += v;
+        else others[u] = (others[u] || 0) + v;
+      });
+
+      const parts = [];
+      grams = Math.round(grams);
+      if (grams > 0) {
+        const kg = Math.floor(grams / 1000);
+        const g = grams % 1000;
+        parts.push((kg > 0 ? kg + " kg" : "") + (kg > 0 && g > 0 ? " " : "") + (g > 0 ? g + " g" : ""));
+      }
+
+      pieces = Math.round(pieces * 1000) / 1000;
+      if (pieces > 0) {
+        const dz = Math.floor(pieces / 12);
+        const pc = Math.round((pieces - dz * 12) * 1000) / 1000;
+        parts.push((dz > 0 ? dz + " dozen" : "") + (dz > 0 && pc > 0 ? " " : "") + (pc > 0 ? pc + " pcs" : ""));
+      }
+
+      Object.keys(others).forEach((u) => {
+        const v = Math.round(others[u] * 1000) / 1000;
+        if (v > 0) parts.push(`${v} ${u}`);
+      });
+
+      return parts.length ? parts.join(" + ") : "0";
+    }
+
+    function folderTotals(folder) {
+      const activeDep = (folder.deposits || []).filter((d) => d.status === APP_CFG.ACTIVE);
+      const activeExp = (folder.expenses || []).filter((e) => e.status === APP_CFG.ACTIVE);
+      const totalDep = activeDep.reduce((s, d) => s + (Number(d.amount) || 0), 0);
+      const totalExp = activeExp.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+      const balance = (Number(folder.openingBalance) || 0) + totalDep - totalExp;
+      return { totalDep, totalExp, balance };
+    }
+
+    function renderFolders() {
+      const grid = document.getElementById("folderGrid");
+      document.getElementById("folderSummaryLine").textContent = `Total Folders: ${folders.length}`;
+      grid.innerHTML = folders
+        .map((f) => {
+          const st = folderTotals(f);
+          return `
+            <div class="folder-card" onclick="openFolder('${esc(f.id)}')">
+              <div>
+                <div class="folder-top">
+                  <div>
+                    <h3 class="folder-name">${esc(f.name)}</h3>
+                    <div class="folder-meta">📅 ${esc(fmtDateDisplay(f.createdDate))} • 🕒 ${esc(f.createdTime || "")}</div>
+                  </div>
+                  <span class="badge badge-active">${f.deposits.length + f.expenses.length} entries</span>
+                </div>
+                ${f.note ? `<div class="folder-meta" style="margin-top:6px;">${esc(f.note)}</div>` : ""}
+              </div>
+
+              <div class="folder-stats">
+                <div>
+                  <div class="f-stat-lbl">Deposit</div>
+                  <div class="f-stat-val" style="color:var(--ok-fg);">${fmtMoney(st.totalDep)}</div>
+                </div>
+                <div>
+                  <div class="f-stat-lbl">Expense</div>
+                  <div class="f-stat-val" style="color:var(--sienna);">${fmtMoney(st.totalExp)}</div>
+                </div>
+                <div>
+                  <div class="f-stat-lbl">Balance</div>
+                  <div class="f-stat-val" style="color:var(--forest);">${fmtMoney(st.balance)}</div>
+                </div>
+              </div>
+
+              <div class="folder-foot">
+                <span class="folder-meta">Default Payer: ${esc(f.defaultPayer || "Self")}</span>
+                <span style="font-size:12px; font-weight:700; color:var(--forest);">Open Folder →</span>
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+    }
+
+    function renderAll() {
+      renderFolders();
+      const folder = getActiveFolder();
+      if (!folder) return;
+
+      document.getElementById("activeFolderTitle").textContent = folder.name;
+      document.getElementById("activeFolderMeta").textContent =
+        `Created: ${fmtDateDisplay(folder.createdDate)} at ${folder.createdTime || ""} • Opening Balance: ${fmtMoney(folder.openingBalance)}${folder.note ? " • " + folder.note : ""}`;
+
+      const year = Number(document.getElementById("dashYear").value) || new Date().getFullYear();
+      const activeDep = folder.deposits.filter((d) => d.status === APP_CFG.ACTIVE);
+      const activeExp = folder.expenses.filter((e) => e.status === APP_CFG.ACTIVE);
+
+      const yearPrefix = String(year) + "-";
+      const beforeYearDep = activeDep.filter((d) => String(d.date) < yearPrefix + "01-01").reduce((s, d) => s + Number(d.amount || 0), 0);
+      const beforeYearExp = activeExp.filter((e) => String(e.date) < yearPrefix + "01-01").reduce((s, e) => s + Number(e.amount || 0), 0);
+      const openingYear = (Number(folder.openingBalance) || 0) + beforeYearDep - beforeYearExp;
+
+      const yearDepRows = activeDep.filter((d) => String(d.date).startsWith(yearPrefix));
+      const yearExpRows = activeExp.filter((e) => String(e.date).startsWith(yearPrefix));
+
+      const totalDepYear = yearDepRows.reduce((s, d) => s + Number(d.amount || 0), 0);
+      const totalExpYear = yearExpRows.reduce((s, e) => s + Number(e.amount || 0), 0);
+      const totalVatYear = yearExpRows.filter((e) => isVat(e.category) || isVat(e.item)).reduce((s, e) => s + Number(e.amount || 0), 0);
+      const closingYear = openingYear + totalDepYear - totalExpYear;
+      const allTimeDep = activeDep.reduce((s, d) => s + Number(d.amount || 0), 0);
+      const allTimeExp = activeExp.reduce((s, e) => s + Number(e.amount || 0), 0);
+      const currentAllTime = (Number(folder.openingBalance) || 0) + allTimeDep - allTimeExp;
+
+      document.getElementById("kpiGrid").innerHTML = `
+        <div class="kpi"><div class="kpi-label">Opening (${year})</div><div class="kpi-val">${fmtMoney(openingYear)}</div></div>
+        <div class="kpi"><div class="kpi-label">Total Deposit (${year})</div><div class="kpi-val" style="color:var(--ok-fg);">${fmtMoney(totalDepYear)}</div></div>
+        <div class="kpi"><div class="kpi-label">Total Expense (${year})</div><div class="kpi-val" style="color:var(--sienna);">${fmtMoney(totalExpYear)}</div></div>
+        <div class="kpi"><div class="kpi-label">Total VAT (${year})</div><div class="kpi-val">${fmtMoney(totalVatYear)}</div></div>
+        <div class="kpi highlight-ok"><div class="kpi-label">Closing (${year})</div><div class="kpi-val">${fmtMoney(closingYear)}</div></div>
+        <div class="kpi highlight-info"><div class="kpi-label">Current Balance (All Time)</div><div class="kpi-val">${fmtMoney(currentAllTime)}</div></div>
+      `;
+
+      // Month-wise summary
+      let runBal = openingYear;
+      let sumD = 0, sumE = 0, sumN = 0;
+      const monthHtml = APP_CFG.MONTHS.map((mName, idx) => {
+        const mKey = `${year}-${String(idx + 1).padStart(2, "0")}-`;
+        const dAmt = yearDepRows.filter((d) => String(d.date).startsWith(mKey)).reduce((s, d) => s + Number(d.amount || 0), 0);
+        const eAmt = yearExpRows.filter((e) => String(e.date).startsWith(mKey)).reduce((s, e) => s + Number(e.amount || 0), 0);
+        const net = dAmt - eAmt;
+        runBal += net;
+        sumD += dAmt;
+        sumE += eAmt;
+        sumN += net;
+        return `
+          <tr>
+            <td>${mName}</td>
+            <td class="num">${fmtMoney(dAmt)}</td>
+            <td class="num">${fmtMoney(eAmt)}</td>
+            <td class="num">${fmtMoney(net)}</td>
+            <td class="num">${fmtMoney(runBal)}</td>
+          </tr>
+        `;
+      }).join("");
+      document.getElementById("monthSummaryBody").innerHTML =
+        monthHtml +
+        `<tr class="total-row"><td>Total</td><td class="num">${fmtMoney(sumD)}</td><td class="num">${fmtMoney(sumE)}</td><td class="num">${fmtMoney(sumN)}</td><td class="num">${fmtMoney(runBal)}</td></tr>`;
+
+      // Expense by Category matrix
+      const cats = folder.expenseCategories.filter((c) => !isVat(c)).concat([APP_CFG.VAT_NAME]);
+      buildMatrixTable("catMatrixTable", "Category", cats, yearExpRows, (row) => row.category || "Other", true);
+
+      // Quantity Purchased by Item matrix
+      const items = folder.items.filter((it) => !isVat(it.name));
+      buildQtyMatrixTable("qtyMatrixTable", items, yearExpRows);
+
+      // Spending by Item matrix
+      buildMatrixTable("itemMatrixTable", "Item", items.map((it) => it.name).concat([APP_CFG.VAT_NAME]), yearExpRows, (row) => row.item || "Other", true);
+
+      // Payment method summary
+      const allMethods = Array.from(new Set([...folder.paymentMethods, ...activeDep.map((d) => d.method), ...activeExp.map((e) => e.method)].filter(Boolean)));
+      document.getElementById("methodSummaryBody").innerHTML = allMethods
+        .map((mth) => {
+          const dy = yearDepRows.filter((d) => d.method === mth).reduce((s, d) => s + Number(d.amount || 0), 0);
+          const ey = yearExpRows.filter((e) => e.method === mth).reduce((s, e) => s + Number(e.amount || 0), 0);
+          const da = activeDep.filter((d) => d.method === mth).reduce((s, d) => s + Number(d.amount || 0), 0);
+          const ea = activeExp.filter((e) => e.method === mth).reduce((s, e) => s + Number(e.amount || 0), 0);
+          return `
+            <tr>
+              <td>${esc(mth)}</td>
+              <td class="num">${fmtMoney(dy)}</td>
+              <td class="num">${fmtMoney(ey)}</td>
+              <td class="num">${fmtMoney(dy - ey)}</td>
+              <td class="num">${fmtMoney(da - ea)}</td>
+            </tr>
+          `;
+        })
+        .join("");
+
+      renderLedgers(folder);
+      renderSettings(folder);
+    }
+
+    function buildMatrixTable(tableId, labelCol, rowKeys, yearExpRows, keyGetter, withOtherAndTotal) {
+      if (!rowKeys || rowKeys.length === 0) {
+        const tblEmpty = document.getElementById(tableId);
+        if (tblEmpty) {
+          tblEmpty.innerHTML = `<thead><tr><th>${esc(labelCol)}</th>${APP_CFG.MON.map((m) => `<th class="num">${m}</th>`).join("")}<th class="num">Total</th></tr></thead><tbody><tr><td colspan="14" style="text-align:center; color:var(--muted);">No ${esc(labelCol.toLowerCase())} added yet</td></tr></tbody>`;
+        }
+        return;
+      }
+      const tbl = document.getElementById(tableId);
+      const headHtml = `<thead><tr><th>${esc(labelCol)}</th>${APP_CFG.MON.map((m) => `<th class="num">${m}</th>`).join("")}<th class="num">Total</th></tr></thead>`;
+
+      const knownLower = new Set(rowKeys.map((k) => String(k).toLowerCase()));
+      const bodyRows = rowKeys.map((k) => {
+        let rowSum = 0;
+        const cells = APP_CFG.MON.map((_, mIdx) => {
+          const mPrefix = `${String(mIdx + 1).padStart(2, "0")}-`;
+          const val = yearExpRows
+            .filter((r) => String(r.date).slice(5).startsWith(mPrefix) && String(keyGetter(r)).toLowerCase() === String(k).toLowerCase())
+            .reduce((s, r) => s + Number(r.amount || 0), 0);
+          rowSum += val;
+          return `<td class="num">${fmtMoney(val)}</td>`;
+        }).join("");
+        return `<tr><td>${esc(k)}</td>${cells}<td class="num">${fmtMoney(rowSum)}</td></tr>`;
+      });
+
+      let extraHtml = "";
+      if (withOtherAndTotal) {
+        let otherTotal = 0;
+        const otherCells = APP_CFG.MON.map((_, mIdx) => {
+          const mPrefix = `${String(mIdx + 1).padStart(2, "0")}-`;
+          const val = yearExpRows
+            .filter((r) => String(r.date).slice(5).startsWith(mPrefix) && !knownLower.has(String(keyGetter(r)).toLowerCase()))
+            .reduce((s, r) => s + Number(r.amount || 0), 0);
+          otherTotal += val;
+          return `<td class="num">${fmtMoney(val)}</td>`;
+        }).join("");
+        extraHtml += `<tr><td>Other (not in list)</td>${otherCells}<td class="num">${fmtMoney(otherTotal)}</td></tr>`;
+
+        let grandTotal = 0;
+        const totCells = APP_CFG.MON.map((_, mIdx) => {
+          const mPrefix = `${String(mIdx + 1).padStart(2, "0")}-`;
+          const val = yearExpRows
+            .filter((r) => String(r.date).slice(5).startsWith(mPrefix))
+            .reduce((s, r) => s + Number(r.amount || 0), 0);
+          grandTotal += val;
+          return `<td class="num">${fmtMoney(val)}</td>`;
+        }).join("");
+        extraHtml += `<tr class="total-row"><td>Total Expense</td>${totCells}<td class="num">${fmtMoney(grandTotal)}</td></tr>`;
+      }
+
+      tbl.innerHTML = headHtml + `<tbody>${bodyRows.join("")}${extraHtml}</tbody>`;
+    }
+
+    function buildQtyMatrixTable(tableId, items, yearExpRows) {
+      if (!items || items.length === 0) {
+        const tblEmpty = document.getElementById(tableId);
+        if (tblEmpty) {
+          tblEmpty.innerHTML = `<thead><tr><th>Item</th>${APP_CFG.MON.map((m) => `<th class="num">${m}</th>`).join("")}<th class="num">Total</th></tr></thead><tbody><tr><td colspan="14" style="text-align:center; color:var(--muted);">No items added yet</td></tr></tbody>`;
+        }
+        return;
+      }
+      const tbl = document.getElementById(tableId);
+      const headHtml = `<thead><tr><th>Item</th>${APP_CFG.MON.map((m) => `<th class="num">${m}</th>`).join("")}<th class="num">Total</th></tr></thead>`;
+
+      const bodyHtml = items
+        .map((it) => {
+          const totalByUnit = {};
+          const cells = APP_CFG.MON.map((_, mIdx) => {
+            const mPrefix = `${String(mIdx + 1).padStart(2, "0")}-`;
+            const monthByUnit = {};
+            yearExpRows
+              .filter((r) => String(r.date).slice(5).startsWith(mPrefix) && String(r.item).toLowerCase() === it.name.toLowerCase())
+              .forEach((r) => {
+                const q = Number(r.qty) || 0;
+                const u = String(r.unit || "").trim();
+                if (q > 0 && u) {
+                  monthByUnit[u] = (monthByUnit[u] || 0) + q;
+                  totalByUnit[u] = (totalByUnit[u] || 0) + q;
+                }
+              });
+            return `<td class="num">${esc(formatMergedQty(monthByUnit))}</td>`;
+          }).join("");
+
+          return `<tr><td>${esc(it.name)}</td>${cells}<td class="num">${esc(formatMergedQty(totalByUnit))}</td></tr>`;
+        })
+        .join("");
+
+      tbl.innerHTML = headHtml + `<tbody>${bodyHtml}</tbody>`;
+    }
+
+    function renderLedgers(folder) {
+      document.getElementById("depositTableBody").innerHTML = folder.deposits
+        .map((d) => {
+          const sel = selectedDepositIds.has(d.id);
+          const isAct = d.status === APP_CFG.ACTIVE;
+          return `
+            <tr class="${sel ? "selected-row" : ""}">
+              <td><input type="checkbox" ${sel ? "checked" : ""} onchange="toggleRowSelect('deposit', '${esc(d.id)}')" /></td>
+              <td>${esc(d.receiptNo)}</td>
+              <td>${esc(fmtDateDisplay(d.date))}</td>
+              <td>${esc(d.payer)}</td>
+              <td>${esc(d.category)}</td>
+              <td class="num">${fmtMoney(d.amount)}</td>
+              <td>${esc(d.method)}</td>
+              <td><span class="badge ${isAct ? "badge-active" : "badge-cancelled"}">${esc(d.status)}</span></td>
+            </tr>
+          `;
+        })
+        .join("");
+
+      document.getElementById("expenseTableBody").innerHTML = folder.expenses
+        .map((e) => {
+          const sel = selectedExpenseIds.has(e.id);
+          const isAct = e.status === APP_CFG.ACTIVE;
+          return `
+            <tr class="${sel ? "selected-row" : ""}">
+              <td><input type="checkbox" ${sel ? "checked" : ""} onchange="toggleRowSelect('expense', '${esc(e.id)}')" /></td>
+              <td>${esc(e.receiptNo)}</td>
+              <td>${esc(fmtDateDisplay(e.date))}</td>
+              <td>${esc(e.payer)}</td>
+              <td>${esc(e.category)}</td>
+              <td>${esc(e.item)}</td>
+              <td class="num">${e.qty !== "" && e.qty !== undefined ? esc(e.qty) : ""}</td>
+              <td>${esc(e.unit || "")}</td>
+              <td class="num">${fmtMoney(e.amount)}</td>
+              <td>${esc(e.method)}</td>
+              <td><span class="badge ${isAct ? "badge-active" : "badge-cancelled"}">${esc(e.status)}</span></td>
+            </tr>
+          `;
+        })
+        .join("");
+    }
+
+    function renderSettings(folder) {
+      document.getElementById("setFolderName").value = folder.name;
+      document.getElementById("setDefaultPayer").value = folder.defaultPayer || "Self";
+      document.getElementById("setOpeningBalance").value = folder.openingBalance ?? 0;
+      document.getElementById("setCreatedAtDisplay").value = `${fmtDateDisplay(folder.createdDate)} • ${folder.createdTime || ""}`;
+      document.getElementById("setFolderNote").value = folder.note || "";
+
+      document.getElementById("listDepCats").innerHTML = folder.depositCategories.map((c) => `<span class="tag">${esc(c)}</span>`).join("");
+      document.getElementById("listExpCats").innerHTML = folder.expenseCategories.map((c) => `<span class="tag">${esc(c)}</span>`).join("");
+      document.getElementById("listMethods").innerHTML = folder.paymentMethods.map((m) => `<span class="tag">${esc(m)}</span>`).join("");
+      document.getElementById("listUnits").innerHTML = folder.units.map((u) => `<span class="tag">${esc(u)}</span>`).join("");
+      document.getElementById("listItems").innerHTML = folder.items
+        .map((it) => `<span class="tag">${esc(it.name)} (${esc(it.unit)} • ${esc(it.category)})</span>`)
+        .join("");
+    }
+
+    updateChrome();
+  </script>
+</body>
+</html>
