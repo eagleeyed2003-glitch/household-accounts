@@ -7,11 +7,11 @@
 // (data stays in this browser; use Settings > Backup to keep a copy).
 // =============================================================================
 export const FIREBASE_CONFIG = {
-  apiKey: "YOUR_FIREBASE_API_KEY",
-  authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
-  projectId: "YOUR_PROJECT_ID",
-  storageBucket: "YOUR_PROJECT_ID.appspot.com",
-  messagingSenderId: "YOUR_SENDER_ID",
-  appId: "YOUR_APP_ID"
+  apiKey: "AIzaSyArLl3axM0o4ED0BhbClDxFYOPATYlCuAo",
+  authDomain: "household-accounts-733cb.firebaseapp.com",
+  projectId: "household-accounts-733cb",
+  storageBucket: "household-accounts-733cb.firebasestorage.app",
+  messagingSenderId: "689773450159",
+  appId: "1:689773450159:web:ef0649ead9098b784f155a"
 };
 
