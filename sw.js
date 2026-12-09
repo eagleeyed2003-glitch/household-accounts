@@ -4,7 +4,7 @@
  * styles.css, ...), bump APP_VERSION below. Installed apps then download the new
  * files in the background and show a "A new version is ready — Reload" bar.
  */
-const APP_VERSION = "2.1.0";
+const APP_VERSION = "2.1.1";
 const SHELL_CACHE = "hh-shell-" + APP_VERSION;
 const LIB_CACHE = "hh-lib-v1"; // Firebase SDK files from gstatic.com
 
@@ -15,10 +15,10 @@ const SHELL_FILES = [
   "./app.js",
   "./firebase-config.js",
   "./manifest.json",
-  "./icons/icon-192.png",
-  "./icons/icon-512.png",
-  "./icons/icon-maskable-512.png",
-  "./icons/apple-touch-icon.png"
+  "./icon-192.png",
+  "./icon-512.png",
+  "./icon-maskable-512.png",
+  "./apple-touch-icon.png"
 ];
 
 self.addEventListener("install", (event) => {
