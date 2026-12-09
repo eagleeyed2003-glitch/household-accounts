@@ -13,6 +13,16 @@
   <link rel="icon" type="image/png" href="icons/icon-192.png" />
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
   <link rel="stylesheet" href="styles.css" />
+  <script>
+    (function () {
+      try {
+        var p = JSON.parse(localStorage.getItem("household_pwa_prefs_v1") || "{}");
+        var dark = p.theme === "dark" || ((p.theme || "auto") === "auto" && window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches);
+        document.documentElement.dataset.theme = dark ? "dark" : "light";
+        document.documentElement.style.setProperty("--fs", String({ S: 0.9, N: 1, L: 1.15, XL: 1.3 }[p.fs || "L"] || 1.15));
+      } catch (e) {}
+    })();
+  </script>
 </head>
 <body>
   <noscript><div style="padding:20px;">This app needs JavaScript enabled.</div></noscript>
@@ -99,12 +109,14 @@
         </div>
       </div>
 
+      <div id="viewSwitch" class="seg wide"></div>
+      <div id="noticeBox"></div>
       <div id="kpiGrid" class="kpi-grid"></div>
 
       <div class="card">
         <h3 style="margin:0 0 10px; font-size:16px; color:var(--forest);">Month-wise Summary</h3>
         <div class="table-wrap">
-          <table>
+          <table class="fit">
             <thead>
               <tr>
                 <th>Month</th>
@@ -127,23 +139,23 @@
 
       <div class="card">
         <h3 style="margin:0 0 10px; font-size:16px; color:var(--forest);">Expense by Category (Amount)</h3>
-        <div class="table-wrap"><table id="catMatrixTable"></table></div>
+        <div id="catMatrix"></div>
       </div>
 
       <div class="card">
         <h3 style="margin:0 0 10px; font-size:16px; color:var(--forest);">Quantity Purchased by Item (kg+g, litre+ml, dozen+pcs merged)</h3>
-        <div class="table-wrap"><table id="qtyMatrixTable"></table></div>
+        <div id="qtyMatrix"></div>
       </div>
 
       <div class="card">
         <h3 style="margin:0 0 10px; font-size:16px; color:var(--forest);">Spending by Item (Amount)</h3>
-        <div class="table-wrap"><table id="itemMatrixTable"></table></div>
+        <div id="itemMatrix"></div>
       </div>
 
       <div class="card">
         <h3 style="margin:0 0 10px; font-size:16px; color:var(--forest);">Payment Method Summary</h3>
         <div class="table-wrap">
-          <table>
+          <table class="fit">
             <thead>
               <tr>
                 <th>Payment Method</th>
@@ -247,6 +259,12 @@
     <!-- Tab D: Folder Settings -->
     <section id="tabSettings" class="hidden">
       <div class="card">
+        <h3 style="margin:0 0 4px; font-size:17px; color:var(--royal);">অ্যাপ সেটিংস</h3>
+        <div class="hint" style="margin-bottom:6px;">এই সেটিংস শুধু এই ফোন/ব্রাউজারে প্রযোজ্য।</div>
+        <div id="appSettings"></div>
+      </div>
+
+      <div class="card">
         <h3 style="margin:0 0 8px; font-size:17px; color:var(--royal);">Folder Settings</h3>
         <div class="row-2">
           <div>
@@ -277,6 +295,20 @@
       </div>
 
       <div class="card">
+        <h3 style="margin:0 0 4px; font-size:16px; color:var(--royal);">বাজেট ও সতর্কতা (এই ফোল্ডারের জন্য)</h3>
+        <div class="row-2 keep">
+          <div><label for="setBudget">মাসিক খরচের সীমা</label><input id="setBudget" type="number" min="0" step="1" inputmode="decimal" placeholder="0 = বন্ধ" /></div>
+          <div><label for="setLowBal">Low balance সীমা</label><input id="setLowBal" type="number" min="0" step="1" inputmode="decimal" placeholder="0 = বন্ধ" /></div>
+        </div>
+        <div class="hint">খরচ ৮০% ছুঁলে হলুদ এবং ১০০% ছাড়ালে লাল সতর্কতা ড্যাশবোর্ডে দেখাবে।</div>
+        <div class="btn-row" style="margin-top:10px;"><button class="btn btn-royal btn-sm" data-action="saveBudget">বাজেট সেভ করুন</button></div>
+        <h3 style="margin:18px 0 4px; font-size:16px; color:var(--royal);">নিয়মিত খরচ (প্রতি মাসে নিজে যোগ হবে)</h3>
+        <div class="hint">যেমন বাসা ভাড়া, ইন্টারনেট বিল। নির্ধারিত তারিখে অ্যাপ খুললে Expense-এ নিজে যোগ হয়ে যাবে।</div>
+        <div id="recurringList"></div>
+        <div class="btn-row" style="margin-top:10px;"><button class="btn btn-sec btn-sm" data-action="openRecurring">+ নতুন নিয়মিত খরচ</button></div>
+      </div>
+
+      <div class="card">
         <h3 style="margin:0 0 4px; font-size:16px; color:var(--royal);">Categories, Items, Units &amp; Payment Methods</h3>
         <div class="hint" style="margin-bottom:10px;">Renaming a value also updates all existing entries. Removing a value only removes it from the lists; old entries keep their text.</div>
         <div id="settingsLists"></div>
@@ -285,10 +317,21 @@
       <div class="card">
         <h3 style="margin:0 0 4px; font-size:16px; color:var(--royal);">Backup &amp; Restore</h3>
         <div class="hint" style="margin-bottom:10px;">Backup covers all folders. Restoring always adds the folders as new copies, so nothing is overwritten.</div>
+        <div id="backupInfo" class="hint" style="margin:0 0 8px; font-weight:700;"></div>
         <div class="btn-row">
           <button class="btn btn-royal btn-sm" data-action="exportJson">Download JSON Backup</button>
           <button class="btn btn-sec btn-sm" data-action="importJson">Restore from JSON Backup</button>
         </div>
+      </div>
+
+      <div class="card">
+        <h3 style="margin:0 0 4px; font-size:16px; color:var(--royal);">নিরাপত্তা</h3>
+        <div id="securitySettings"></div>
+      </div>
+
+      <div class="card">
+        <h3 style="margin:0 0 4px; font-size:16px; color:var(--royal);">অ্যাপ সম্পর্কে</h3>
+        <div id="aboutSettings"></div>
       </div>
     </section>
   </main>
@@ -422,11 +465,9 @@
           <button class="btn btn-sec btn-sm" data-action="backExpStep1">← Back</button>
         </div>
 
-        <div class="row-3">
-          <div>
-            <label for="expDate">Date</label>
-            <input id="expDate" type="date" />
-          </div>
+        <label for="expDate">Date</label>
+        <input id="expDate" type="date" />
+        <div class="row-2 keep">
           <div>
             <label for="expPayer">Payer</label>
             <input id="expPayer" type="text" />
@@ -558,6 +599,49 @@
         <button class="btn btn-royal" data-action="saveItem">Save</button>
         <button class="btn btn-sec" data-action="closeModal" data-id="itemModal">Cancel</button>
       </div>
+    </div>
+  </div>
+
+  <!-- Recurring expense modal -->
+  <div id="recModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 style="color:var(--royal);">নতুন নিয়মিত খরচ</h2>
+        <button class="close-x" data-action="closeModal" data-id="recModal" aria-label="Close">✕</button>
+      </div>
+      <label for="recName">নাম</label>
+      <input id="recName" type="text" placeholder="যেমন: বাসা ভাড়া" />
+      <div class="row-2 keep">
+        <div><label for="recAmount">টাকা</label><input id="recAmount" type="number" min="0" step="0.01" inputmode="decimal" /></div>
+        <div><label for="recDay">প্রতি মাসের তারিখ (১–২৮)</label><input id="recDay" type="number" min="1" max="28" inputmode="numeric" value="1" /></div>
+      </div>
+      <div class="row-2 keep">
+        <div><label for="recCat">Category</label><select id="recCat"></select></div>
+        <div><label for="recMethod">Payment</label><select id="recMethod"></select></div>
+      </div>
+      <div id="recMsg" class="alert-box hidden"></div>
+      <div class="btn-row" style="margin-top:14px;">
+        <button class="btn" data-action="saveRecurring">সেভ করুন</button>
+        <button class="btn btn-sec" data-action="closeModal" data-id="recModal">বাতিল</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PIN lock screen -->
+  <div id="lockView" class="lock-view hidden">
+    <div class="lock-box">
+      <div class="lock-ico">🔒</div>
+      <h2 id="lockTitle">PIN দিন</h2>
+      <div id="lockDots" class="lock-dots"></div>
+      <div id="lockMsg" class="lock-msg"></div>
+      <div class="lock-pad">
+        <button data-action="lockKey" data-k="1">1</button><button data-action="lockKey" data-k="2">2</button><button data-action="lockKey" data-k="3">3</button>
+        <button data-action="lockKey" data-k="4">4</button><button data-action="lockKey" data-k="5">5</button><button data-action="lockKey" data-k="6">6</button>
+        <button data-action="lockKey" data-k="7">7</button><button data-action="lockKey" data-k="8">8</button><button data-action="lockKey" data-k="9">9</button>
+        <span></span><button data-action="lockKey" data-k="0">0</button><button data-action="lockKey" data-k="del" aria-label="Delete">⌫</button>
+      </div>
+      <button id="lockForgot" class="lock-link" data-action="lockForgot">PIN ভুলে গেছেন?</button>
+      <button id="lockCancel" class="lock-link hidden" data-action="lockCancel">বাতিল</button>
     </div>
   </div>
 
