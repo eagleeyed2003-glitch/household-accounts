@@ -62,6 +62,7 @@ let fb = null; // { app, auth, db, A (auth module), F (firestore module) }
 const cloud = { unsubFolders: null, unsubEntries: new Map(), pending: new Map(), migrated: new Set() };
 let deferredInstallPrompt = null;
 let waitingWorker = null;
+let swReg = null;
 let applyingUpdate = false;
 
 /* --------------------------------- helpers ---------------------------------- */
@@ -86,8 +87,93 @@ function uid(prefix) {
   return prefix + "_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 }
 
-const moneyFmt = new Intl.NumberFormat("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const fmtMoney = (n) => moneyFmt.format(Number(n) || 0);
+/* ------------------------- device preferences (this phone only) ------------- */
+const PREF_KEY = "household_pwa_prefs_v1";
+const APP_VERSION_LABEL = "2.1.0";
+const PREF_DEFAULTS = {
+  theme: "auto", fs: "L", view: "card", color: "green", currency: "none", digits: "en", fyStart: 1,
+  defMethod: "", defCategory: "", remind: true, confirmDel: true, lastBackup: "", pinHash: "", pinSalt: ""
+};
+const FS_SCALE = { S: 0.9, N: 1, L: 1.15, XL: 1.3 };
+const COLORS = {
+  green: ["#0B3D2E", "#07291F", "#ECFDF5"],
+  blue: ["#1E3A8A", "#172554", "#EFF6FF"],
+  brown: ["#78350F", "#451A03", "#FFFBEB"],
+  purple: ["#4C1D95", "#2E1065", "#F5F3FF"]
+};
+
+function loadPrefs() {
+  try {
+    const raw = localStorage.getItem(PREF_KEY);
+    return { ...PREF_DEFAULTS, ...(raw ? JSON.parse(raw) : {}) };
+  } catch {
+    return { ...PREF_DEFAULTS };
+  }
+}
+const P = loadPrefs();
+function savePrefs() {
+  try { localStorage.setItem(PREF_KEY, JSON.stringify(P)); } catch { /* ignore */ }
+}
+
+function resolvedTheme() {
+  if (P.theme === "dark" || P.theme === "light") return P.theme;
+  return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
+
+function applyPrefs() {
+  const root = document.documentElement;
+  const dark = resolvedTheme() === "dark";
+  root.dataset.theme = dark ? "dark" : "light";
+  root.style.setProperty("--fs", String(FS_SCALE[P.fs] || 1.15));
+  const c = COLORS[P.color] || COLORS.green;
+  root.style.setProperty("--forest", c[0]);
+  root.style.setProperty("--forest-dark", c[1]);
+  if (dark) root.style.removeProperty("--forest-soft"); else root.style.setProperty("--forest-soft", c[2]);
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute("content", c[0]);
+  moneyFmt = null;
+}
+
+let moneyFmt = null;
+function fmtMoney(n) {
+  if (!moneyFmt) {
+    moneyFmt = new Intl.NumberFormat(P.digits === "bn" ? "bn-BD" : "en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+  const s = moneyFmt.format(Number(n) || 0);
+  return P.currency === "taka" ? "৳ " + s : P.currency === "tk" ? "Tk " + s : s;
+}
+
+const toBnDigits = (s) => (P.digits === "bn" ? String(s).replace(/\d/g, (d) => "০১২৩৪৫৬৭৮৯"[d]) : String(s));
+
+/** Compact amount for the 12-month grids: 3.2k, 1.5L (lakh). */
+function shortMoney(n) {
+  n = Number(n) || 0;
+  if (!n) return "–";
+  const a = Math.abs(n);
+  let t;
+  if (a >= 100000) t = (n / 100000).toFixed(1).replace(/\.0$/, "") + "L";
+  else if (a >= 1000) t = (n / 1000).toFixed(1).replace(/\.0$/, "") + "k";
+  else t = String(Math.round(n * 100) / 100);
+  return toBnDigits(t);
+}
+
+/* Financial year helpers (fyStart = 1 means plain calendar year). */
+const monthIdx = (date) => (((Number(String(date).slice(5, 7)) - 1) - (P.fyStart - 1)) % 12 + 12) % 12;
+function fyOf(date) {
+  const yr = Number(String(date).slice(0, 4));
+  const m = Number(String(date).slice(5, 7));
+  return m >= P.fyStart ? yr : yr - 1;
+}
+const yearStartISO = (y) => `${y}-${String(P.fyStart).padStart(2, "0")}-01`;
+const fyLabel = (y) => (P.fyStart === 1 ? String(y) : `${y}–${String((y + 1) % 100).padStart(2, "0")}`);
+const rotate = (arr) => arr.slice(P.fyStart - 1).concat(arr.slice(0, P.fyStart - 1));
+const monNames = () => rotate(CFG.MON);
+const monFull = () => rotate(CFG.MONTHS);
+const pickDefault = (list, pref) => list.find((x) => pref && sameName(x, pref)) || list[0];
+
+/** Phones in portrait get cards; wide or landscape screens (and the "table" choice) get tables. */
+const wideMQ = window.matchMedia("(min-width: 760px) and (orientation: landscape)");
+const effView = () => (P.view === "table" || wideMQ.matches ? "table" : "card");
 
 function todayISO() {
   const d = new Date();
@@ -115,12 +201,19 @@ function chunk(arr, size) {
   return out;
 }
 
-function toast(msg) {
+function toast(msg, actionLabel, onAction) {
   const el = $("toastBox");
   el.textContent = msg;
+  if (actionLabel) {
+    const b = document.createElement("button");
+    b.className = "toast-btn";
+    b.textContent = actionLabel;
+    b.addEventListener("click", () => { el.classList.add("hidden"); onAction(); });
+    el.appendChild(b);
+  }
   el.classList.remove("hidden");
   clearTimeout(toast.t);
-  toast.t = setTimeout(() => el.classList.add("hidden"), 3200);
+  toast.t = setTimeout(() => el.classList.add("hidden"), actionLabel ? 8000 : 3200);
 }
 
 function setMsg(id, kind, text) {
@@ -251,6 +344,15 @@ function normalizeFolder(raw) {
     expenseCategories: strList(raw.expenseCategories),
     paymentMethods: strList(raw.paymentMethods),
     units: strList(raw.units),
+    budgetMonthly: num(raw.budgetMonthly),
+    lowBalance: num(raw.lowBalance),
+    recurring: (Array.isArray(raw.recurring) ? raw.recurring : [])
+      .filter((r) => r && r.name)
+      .map((r) => ({
+        id: r.id || uid("rec"), name: String(r.name), amount: num(r.amount),
+        day: Math.min(28, Math.max(1, Math.round(num(r.day)) || 1)),
+        category: String(r.category || ""), method: String(r.method || ""), last: String(r.last || "")
+      })),
     items: (Array.isArray(raw.items) ? raw.items : [])
       .filter((i) => i && i.name)
       .map((i) => ({ id: i.id || uid("itm"), name: String(i.name), unit: String(i.unit || ""), category: String(i.category || "") })),
@@ -274,6 +376,9 @@ function folderMeta(f) {
     expenseCategories: f.expenseCategories,
     paymentMethods: f.paymentMethods,
     units: f.units,
+    budgetMonthly: f.budgetMonthly || 0,
+    lowBalance: f.lowBalance || 0,
+    recurring: f.recurring || [],
     items: f.items
   };
 }
@@ -626,7 +731,7 @@ function enterFirebase(user) {
 
 function afterSignIn() {
   const yearEl = $("dashYear");
-  if (!yearEl.value) yearEl.value = String(new Date().getFullYear());
+  if (!yearEl.value) yearEl.value = String(fyOf(todayISO()));
   updateChrome();
   updateSyncChip();
   renderAll();
@@ -774,6 +879,7 @@ function openFolder(id) {
   updateChrome();
   switchTab("dashboard");
   renderAll();
+  setTimeout(() => runRecurring(getActive()), S.user && S.user.mode === "firebase" ? 1800 : 0);
 }
 
 function exitFolder() {
@@ -833,7 +939,7 @@ function openDeposit(editId) {
   $("depPayer").value = entry ? entry.payer : f.defaultPayer || "Self";
   $("depAmount").value = entry ? entry.amount : "";
   initSelectNew("depCat", "depCatNew", f.depositCategories, entry ? entry.category : f.depositCategories[0], "Type new category name");
-  initSelectNew("depMethod", "depMethodNew", f.paymentMethods, entry ? entry.method : f.paymentMethods[0], "Type payment method (e.g. Cash, bKash, Bank)");
+  initSelectNew("depMethod", "depMethodNew", f.paymentMethods, entry ? entry.method : pickDefault(f.paymentMethods, P.defMethod), "Type payment method (e.g. Cash, bKash, Bank)");
   hideEl("depMsg");
   openModal("depositModal");
 }
@@ -1014,7 +1120,7 @@ function prepareStep2(f) {
   $("expStep2").classList.remove("hidden");
   $("expDate").value = todayISO();
   $("expPayer").value = f.defaultPayer || "Self";
-  initSelectNew("expMethod", "expMethodNew", f.paymentMethods, f.paymentMethods[0], "Type payment method (e.g. Cash, bKash, Bank)");
+  initSelectNew("expMethod", "expMethodNew", f.paymentMethods, pickDefault(f.paymentMethods, P.defMethod), "Type payment method (e.g. Cash, bKash, Bank)");
   hideEl("expMsg2");
   $("expSaveBtn").disabled = false;
   renderExpenseRows();
@@ -1026,7 +1132,7 @@ function startBlankExpense() {
   const f = getActive();
   if (!f) return;
   hideEl("expMsg1");
-  X.rows = [newRow({ category: f.expenseCategories[0] || "", unit: f.units[0] || "pcs" })];
+  X.rows = [newRow({ category: pickDefault(f.expenseCategories, P.defCategory) || "", unit: f.units[0] || "pcs" })];
   prepareStep2(f);
 }
 
@@ -1062,11 +1168,11 @@ function renderExpenseRows() {
         <button class="close-x" style="width:26px; height:26px; font-size:13px;" data-action="removeExpRow" data-rid="${r.rid}" aria-label="Remove row">✕</button>
       </div>
       ${r.fixed ? "" : `
-      <div class="row-2">
+      <div class="row-2 keep">
         <div><label>Item Name</label><input id="rItem_${r.rid}" list="itemDatalist" value="${esc(r.item)}" placeholder="e.g. Apple" data-input="expRow" data-rid="${r.rid}" data-field="item" /></div>
         <div><label>Category</label><input id="rCat_${r.rid}" list="expCatDatalist" value="${esc(r.category)}" placeholder="Type category name" data-input="expRow" data-rid="${r.rid}" data-field="category" /></div>
       </div>`}
-      <div class="row-3">
+      <div class="exp-trio">
         <div><label>Qty</label><input id="rQty_${r.rid}" type="number" min="0" step="0.001" inputmode="decimal" value="${esc(r.qty)}" data-input="expRow" data-rid="${r.rid}" data-field="qty" /></div>
         <div><label>Unit</label><select id="rUnit_${r.rid}" data-input="expRow" data-change="expRow" data-rid="${r.rid}" data-field="unit">${units.map((u) => `<option value="${esc(u)}" ${u === r.unit ? "selected" : ""}>${esc(u)}</option>`).join("")}</select></div>
         <div><label>Amount</label><input id="rAmt_${r.rid}" type="number" min="0" step="0.01" inputmode="decimal" value="${esc(r.amount)}" data-input="expRow" data-rid="${r.rid}" data-field="amount" /></div>
@@ -1098,7 +1204,7 @@ function onExpRowInput(el) {
 function addExpRow() {
   const f = getActive();
   if (!f) return;
-  X.rows.push(newRow({ category: f.expenseCategories[0] || "", unit: f.units[0] || "pcs" }));
+  X.rows.push(newRow({ category: pickDefault(f.expenseCategories, P.defCategory) || "", unit: f.units[0] || "pcs" }));
   renderExpenseRows();
   recalcExpenseTotals();
 }
@@ -1272,12 +1378,19 @@ function deleteEntry(d) {
   const list = f && listOf(f, d.type);
   const e = list && list.find((x) => x.id === d.id);
   if (!e) return;
-  if (!confirm(`Delete ${e.receiptNo}? This cannot be undone.\n(Tip: use "Toggle Selected Status" to cancel an entry and keep a record.)`)) return;
+  if (P.confirmDel && !confirm(`Delete ${e.receiptNo}?\n(Tip: use "Toggle Selected Status" to cancel an entry and keep a record.)`)) return;
   removeLocal(f, e);
   (d.type === "deposit" ? S.selDep : S.selExp).delete(e.id);
   store().deleteEntry(f, e);
   renderAll();
-  toast(`${e.receiptNo} deleted.`);
+  toast(`${e.receiptNo} deleted.`, "Undo", () => {
+    const ff = S.folders.find((x) => x.id === f.id);
+    if (!ff) return;
+    upsertLocal(ff, e);
+    store().saveEntries(ff, [e]);
+    renderAll();
+    toast(`${e.receiptNo} restored.`);
+  });
 }
 
 /* ------------------------------ ledger interaction -------------------------- */
@@ -1578,6 +1691,9 @@ function exportJson() {
     folders: S.folders.map((f) => ({ ...folderMeta(f), deposits: f.deposits, expenses: f.expenses }))
   };
   download(`household-accounts-backup-${todayISO()}.json`, JSON.stringify(data, null, 2), "application/json");
+  P.lastBackup = todayISO();
+  savePrefs();
+  renderAll();
   toast("Backup downloaded.");
 }
 
@@ -1692,18 +1808,21 @@ function renderChart(dArr, eArr) {
     const cx = padL + gw * i + gw / 2;
     const hd = (dArr[i] / max) * plotH;
     const he = (eArr[i] / max) * plotH;
-    s += `<rect class="bar-dep" x="${cx - bw - 1}" y="${padT + plotH - hd}" width="${bw}" height="${hd}" rx="2"><title>${CFG.MON[i]} deposit ${fmtMoney(dArr[i])}</title></rect>`;
-    s += `<rect class="bar-exp" x="${cx + 1}" y="${padT + plotH - he}" width="${bw}" height="${he}" rx="2"><title>${CFG.MON[i]} expense ${fmtMoney(eArr[i])}</title></rect>`;
-    s += `<text x="${cx}" y="${H - 8}" text-anchor="middle">${CFG.MON[i]}</text>`;
+    s += `<rect class="bar-dep" x="${cx - bw - 1}" y="${padT + plotH - hd}" width="${bw}" height="${hd}" rx="2"><title>${monNames()[i]} deposit ${fmtMoney(dArr[i])}</title></rect>`;
+    s += `<rect class="bar-exp" x="${cx + 1}" y="${padT + plotH - he}" width="${bw}" height="${he}" rx="2"><title>${monNames()[i]} expense ${fmtMoney(eArr[i])}</title></rect>`;
+    s += `<text x="${cx}" y="${H - 8}" text-anchor="middle">${monNames()[i]}</text>`;
   }
   return s + "</svg>";
 }
 
-function buildMatrix(tableId, label, rowKeys, rows, keyGetter) {
-  const tbl = $(tableId);
-  const head = `<thead><tr><th>${esc(label)}</th>${CFG.MON.map((m) => `<th class="num">${m}</th>`).join("")}<th class="num">Total</th></tr></thead>`;
+function matrixShell(boxId, label, headCells, bodyRows) {
+  $(boxId).innerHTML = `<div class="table-wrap"><table class="matrix"><thead><tr><th>${esc(label)}</th>${headCells}<th class="num">Total</th></tr></thead><tbody>${bodyRows}</tbody></table></div>`;
+}
+
+function buildMatrix(boxId, label, rowKeys, rows, keyGetter) {
+  const box = $(boxId);
   if (rowKeys.length === 0) {
-    tbl.innerHTML = head + `<tbody><tr><td colspan="14" style="text-align:center; color:var(--muted);">No ${esc(label.toLowerCase())} added yet</td></tr></tbody>`;
+    box.innerHTML = `<div class="empty-note">No ${esc(label.toLowerCase())} added yet</div>`;
     return;
   }
   const known = new Map(rowKeys.map((k, i) => [lc(k), i]));
@@ -1711,26 +1830,34 @@ function buildMatrix(tableId, label, rowKeys, rows, keyGetter) {
   const other = Array(12).fill(0);
   const total = Array(12).fill(0);
   rows.forEach((r) => {
-    const m = Number(String(r.date).slice(5, 7)) - 1;
-    if (m < 0 || m > 11) return;
+    const m = monthIdx(r.date);
     const amt = num(r.amount);
     total[m] += amt;
     const i = known.get(lc(keyGetter(r)));
     if (i === undefined) other[m] += amt; else grid[i][m] += amt;
   });
-  const rowHtml = (name, arr, cls) =>
-    `<tr${cls ? ` class="${cls}"` : ""}><td>${esc(name)}</td>${arr.map((v) => `<td class="num">${fmtMoney(v)}</td>`).join("")}<td class="num">${fmtMoney(arr.reduce((a, b) => a + b, 0))}</td></tr>`;
-  let body = rowKeys.map((k, i) => rowHtml(k, grid[i])).join("");
-  if (other.some((v) => v)) body += rowHtml("Other (not in list)", other);
-  body += rowHtml("Total Expense", total, "total-row");
-  tbl.innerHTML = head + `<tbody>${body}</tbody>`;
+  const names = monNames();
+  const sumOf = (arr) => arr.reduce((a, b) => a + b, 0);
+  const items = rowKeys.map((k, i) => [k, grid[i], ""]);
+  if (other.some((v) => v)) items.push(["Other (not in list)", other, ""]);
+  items.push(["Total Expense", total, "total-row"]);
+
+  if (effView() === "table") {
+    matrixShell(boxId, label, names.map((m) => `<th class="num">${m}</th>`).join(""),
+      items.map(([n, arr, cls]) => `<tr${cls ? ` class="${cls}"` : ""}><td>${esc(n)}</td>${arr.map((v) => `<td class="num">${fmtMoney(v)}</td>`).join("")}<td class="num">${fmtMoney(sumOf(arr))}</td></tr>`).join(""));
+  } else {
+    box.innerHTML = items.map(([n, arr, cls]) => `
+      <div class="mcard ${cls ? "mc-total" : ""}">
+        <div class="mc-h"><span>${esc(n)}</span><b>${fmtMoney(sumOf(arr))}</b></div>
+        <div class="mc-g">${arr.map((v, i) => `<i class="${v ? "" : "z"}"><em>${names[i]}</em>${shortMoney(v)}</i>`).join("")}</div>
+      </div>`).join("");
+  }
 }
 
 function buildQtyMatrix(items, rows) {
-  const tbl = $("qtyMatrixTable");
-  const head = `<thead><tr><th>Item</th>${CFG.MON.map((m) => `<th class="num">${m}</th>`).join("")}<th class="num">Total</th></tr></thead>`;
+  const box = $("qtyMatrix");
   if (items.length === 0) {
-    tbl.innerHTML = head + `<tbody><tr><td colspan="14" style="text-align:center; color:var(--muted);">No items added yet</td></tr></tbody>`;
+    box.innerHTML = `<div class="empty-note">No items added yet</div>`;
     return;
   }
   const idx = new Map(items.map((it, i) => [lc(it.name), i]));
@@ -1738,50 +1865,60 @@ function buildQtyMatrix(items, rows) {
   const total = items.map(() => ({}));
   rows.forEach((r) => {
     const i = idx.get(lc(r.item));
-    const m = Number(String(r.date).slice(5, 7)) - 1;
+    const m = monthIdx(r.date);
     const q = num(r.qty);
     const u = String(r.unit || "").trim();
-    if (i === undefined || m < 0 || m > 11 || q <= 0 || !u) return;
+    if (i === undefined || q <= 0 || !u) return;
     month[i][m][u] = (month[i][m][u] || 0) + q;
     total[i][u] = (total[i][u] || 0) + q;
   });
-  tbl.innerHTML = head + "<tbody>" + items.map((it, i) =>
-    `<tr><td>${esc(it.name)}</td>${month[i].map((b) => `<td class="num">${esc(formatMergedQty(b))}</td>`).join("")}<td class="num">${esc(formatMergedQty(total[i]))}</td></tr>`
-  ).join("") + "</tbody>";
+  const names = monNames();
+  if (effView() === "table") {
+    matrixShell("qtyMatrix", "Item", names.map((m) => `<th class="num">${m}</th>`).join(""),
+      items.map((it, i) => `<tr><td>${esc(it.name)}</td>${month[i].map((b) => `<td class="num">${esc(formatMergedQty(b))}</td>`).join("")}<td class="num">${esc(formatMergedQty(total[i]))}</td></tr>`).join(""));
+  } else {
+    box.innerHTML = items.map((it, i) => `
+      <div class="mcard">
+        <div class="mc-h"><span>${esc(it.name)}</span><b>${esc(formatMergedQty(total[i]))}</b></div>
+        <div class="mc-g q">${month[i].map((b, k) => { const t = formatMergedQty(b); return `<i class="${t === "–" ? "z" : ""}"><em>${names[k]}</em>${esc(t)}</i>`; }).join("")}</div>
+      </div>`).join("");
+  }
 }
 
 function renderDashboard(f) {
-  const year = Number($("dashYear").value) || new Date().getFullYear();
-  const yp = String(year) + "-";
+  const year = Number($("dashYear").value) || fyOf(todayISO());
+  const ys = yearStartISO(year);
   const activeDep = f.deposits.filter((d) => d.status === CFG.ACTIVE);
   const activeExp = f.expenses.filter((e) => e.status === CFG.ACTIVE);
   const sum = (arr) => arr.reduce((s, x) => s + num(x.amount), 0);
 
   const openingYear = num(f.openingBalance)
-    + sum(activeDep.filter((d) => d.date < yp + "01-01"))
-    - sum(activeExp.filter((e) => e.date < yp + "01-01"));
-  const yDep = activeDep.filter((d) => d.date.startsWith(yp));
-  const yExp = activeExp.filter((e) => e.date.startsWith(yp));
+    + sum(activeDep.filter((d) => d.date < ys))
+    - sum(activeExp.filter((e) => e.date < ys));
+  const yDep = activeDep.filter((d) => fyOf(d.date) === year);
+  const yExp = activeExp.filter((e) => fyOf(e.date) === year);
   const totalDepYear = sum(yDep);
   const totalExpYear = sum(yExp);
   const totalVatYear = sum(yExp.filter((e) => isVat(e.category) || isVat(e.item)));
   const closingYear = openingYear + totalDepYear - totalExpYear;
   const currentAll = num(f.openingBalance) + sum(activeDep) - sum(activeExp);
 
+  renderNotices(f, currentAll);
+  renderViewSwitch();
   $("kpiGrid").innerHTML = `
-    <div class="kpi"><div class="kpi-label">Opening (${year})</div><div class="kpi-val">${fmtMoney(openingYear)}</div></div>
-    <div class="kpi"><div class="kpi-label">Total Deposit (${year})</div><div class="kpi-val" style="color:var(--ok-fg);">${fmtMoney(totalDepYear)}</div></div>
-    <div class="kpi"><div class="kpi-label">Total Expense (${year})</div><div class="kpi-val" style="color:var(--sienna);">${fmtMoney(totalExpYear)}</div></div>
-    <div class="kpi"><div class="kpi-label">Total VAT (${year})</div><div class="kpi-val">${fmtMoney(totalVatYear)}</div></div>
-    <div class="kpi highlight-ok"><div class="kpi-label">Closing (${year})</div><div class="kpi-val">${fmtMoney(closingYear)}</div></div>
+    <div class="kpi"><div class="kpi-label">Opening (${fyLabel(year)})</div><div class="kpi-val">${fmtMoney(openingYear)}</div></div>
+    <div class="kpi"><div class="kpi-label">Total Deposit (${fyLabel(year)})</div><div class="kpi-val" style="color:var(--ok-fg);">${fmtMoney(totalDepYear)}</div></div>
+    <div class="kpi"><div class="kpi-label">Total Expense (${fyLabel(year)})</div><div class="kpi-val" style="color:var(--sienna);">${fmtMoney(totalExpYear)}</div></div>
+    <div class="kpi"><div class="kpi-label">Total VAT (${fyLabel(year)})</div><div class="kpi-val">${fmtMoney(totalVatYear)}</div></div>
+    <div class="kpi highlight-ok"><div class="kpi-label">Closing (${fyLabel(year)})</div><div class="kpi-val">${fmtMoney(closingYear)}</div></div>
     <div class="kpi highlight-info"><div class="kpi-label">Current Balance (All Time)</div><div class="kpi-val">${fmtMoney(currentAll)}</div></div>`;
 
   const dM = Array(12).fill(0);
   const eM = Array(12).fill(0);
-  yDep.forEach((d) => { dM[Number(d.date.slice(5, 7)) - 1] += num(d.amount); });
-  yExp.forEach((e) => { eM[Number(e.date.slice(5, 7)) - 1] += num(e.amount); });
+  yDep.forEach((d) => { dM[monthIdx(d.date)] += num(d.amount); });
+  yExp.forEach((e) => { eM[monthIdx(e.date)] += num(e.amount); });
   let run = openingYear, sd = 0, se = 0;
-  $("monthSummaryBody").innerHTML = CFG.MONTHS.map((name, i) => {
+  $("monthSummaryBody").innerHTML = monFull().map((name, i) => {
     const net = dM[i] - eM[i];
     run += net; sd += dM[i]; se += eM[i];
     return `<tr><td>${name}</td><td class="num">${fmtMoney(dM[i])}</td><td class="num">${fmtMoney(eM[i])}</td><td class="num">${fmtMoney(net)}</td><td class="num">${fmtMoney(run)}</td></tr>`;
@@ -1790,10 +1927,10 @@ function renderDashboard(f) {
   $("monthChart").innerHTML = renderChart(dM, eM);
 
   const cats = f.expenseCategories.filter((c) => !isVat(c)).concat([CFG.VAT_NAME]);
-  buildMatrix("catMatrixTable", "Category", cats, yExp, (r) => r.category || "Other");
+  buildMatrix("catMatrix", "Category", cats, yExp, (r) => r.category || "Other");
   const items = f.items.filter((it) => !isVat(it.name));
   buildQtyMatrix(items, yExp);
-  buildMatrix("itemMatrixTable", "Item", items.map((i) => i.name).concat([CFG.VAT_NAME]), yExp, (r) => r.item || "Other");
+  buildMatrix("itemMatrix", "Item", items.map((i) => i.name).concat([CFG.VAT_NAME]), yExp, (r) => r.item || "Other");
 
   const methods = Array.from(new Set([...f.paymentMethods, ...activeDep.map((d) => d.method), ...activeExp.map((e) => e.method)].filter(Boolean)));
   $("methodSummaryBody").innerHTML = methods.map((m) => {
@@ -1842,6 +1979,275 @@ function renderLedgers(f) {
     || `<tr><td colspan="12" style="text-align:center; color:var(--muted);">No expenses to show</td></tr>`;
 }
 
+/* ------------------------- notices: budget, balance, backup ----------------- */
+function renderNotices(f, balance) {
+  const out = [];
+  const ym = todayISO().slice(0, 7);
+  const spent = f.expenses.filter((e) => e.status === CFG.ACTIVE && String(e.date).startsWith(ym)).reduce((s, e) => s + num(e.amount), 0);
+  if (f.budgetMonthly > 0) {
+    const pct = Math.round((spent / f.budgetMonthly) * 100);
+    const cls = pct >= 100 ? "over" : pct >= 80 ? "warn" : "ok";
+    const sub = pct >= 100 ? `⚠ বাজেট ${fmtMoney(spent - f.budgetMonthly)} পার হয়েছে`
+      : pct >= 80 ? `⚠ বাজেটের ${toBnDigits(pct)}% খরচ হয়ে গেছে`
+      : `${toBnDigits(pct)}% খরচ — আর ${fmtMoney(f.budgetMonthly - spent)} বাকি`;
+    out.push(`<div class="notice ${cls}"><div class="nc-row"><span>এই মাসের বাজেট</span><b>${fmtMoney(spent)} / ${fmtMoney(f.budgetMonthly)}</b></div>
+      <div class="pb"><i style="width:${Math.min(100, Math.max(0, pct))}%"></i></div><div class="nc-sub">${sub}</div></div>`);
+  }
+  if (f.lowBalance > 0 && balance < f.lowBalance) {
+    out.push(`<div class="notice over">⚠ ব্যালেন্স ${fmtMoney(balance)} — সীমা ${fmtMoney(f.lowBalance)}-এর নিচে নেমেছে</div>`);
+  }
+  const total = S.folders.reduce((s, x) => s + x.deposits.length + x.expenses.length, 0);
+  if (P.remind && total >= 5) {
+    const days = P.lastBackup ? Math.floor((Date.now() - new Date(P.lastBackup + "T00:00:00").getTime()) / 86400000) : null;
+    if (days === null || days >= 30) {
+      out.push(`<div class="notice warn"><div class="nc-row"><span>${days === null ? "এখনো কোনো ব্যাকআপ নেওয়া হয়নি" : `${toBnDigits(days)} দিন ব্যাকআপ নেওয়া হয়নি`}</span>
+        <button class="btn btn-sm" data-action="exportJson">Backup নিন</button></div></div>`);
+    }
+  }
+  $("noticeBox").innerHTML = out.join("");
+}
+
+function renderViewSwitch() {
+  $("viewSwitch").innerHTML = ["card", "table"].map((v) =>
+    `<button class="${P.view === v ? "on" : ""}" data-action="setPref" data-key="view" data-val="${v}">${v === "card" ? "কার্ড ভিউ" : "টেবিল ভিউ"}</button>`).join("");
+}
+
+/* ------------------------------ app settings UI ------------------------------ */
+function seg(key, opts, cur) {
+  return `<div class="seg">${opts.map(([v, l]) => `<button class="${String(cur) === String(v) ? "on" : ""}" data-action="setPref" data-key="${key}" data-val="${v}">${l}</button>`).join("")}</div>`;
+}
+const srow = (label, ctl, sub) => `<div class="srow"><div class="sl">${label}${sub ? `<small>${sub}</small>` : ""}</div>${ctl}</div>`;
+const tgl = (key, on) => `<button class="tg ${on ? "on" : ""}" data-action="togglePref" data-key="${key}" role="switch" aria-checked="${on}"></button>`;
+
+function renderAppSettings(f) {
+  const opt = (list, cur) => `<option value="">—</option>` + list.map((v) => `<option value="${esc(v)}" ${sameName(v, cur) ? "selected" : ""}>${esc(v)}</option>`).join("");
+  const dots = Object.keys(COLORS).map((k) => `<button class="cdot ${P.color === k ? "on" : ""}" style="background:${COLORS[k][0]}" data-action="setPref" data-key="color" data-val="${k}" aria-label="${k}"></button>`).join("");
+  $("appSettings").innerHTML =
+    srow("থিম", seg("theme", [["light", "Light"], ["dark", "Dark"], ["auto", "Auto"]], P.theme)) +
+    srow("লেখার সাইজ", seg("fs", [["S", "A−"], ["N", "Normal"], ["L", "Large"], ["XL", "XL"]], P.fs)) +
+    srow("ড্যাশবোর্ড ভিউ", seg("view", [["card", "কার্ড"], ["table", "টেবিল"]], P.view), "ফোন আড়াআড়ি ধরলে বা বড় স্ক্রিনে নিজে থেকে টেবিল দেখাবে") +
+    srow("থিম রং", `<div class="dots">${dots}</div>`) +
+    srow("মুদ্রার চিহ্ন", seg("currency", [["none", "নেই"], ["taka", "৳"], ["tk", "Tk"]], P.currency)) +
+    srow("সংখ্যা", seg("digits", [["en", "1,234"], ["bn", "১,২৩৪"]], P.digits)) +
+    srow("অর্থবছর শুরু", seg("fyStart", [[1, "Jan"], [7, "Jul"]], P.fyStart), "জুলাই বাছলে হিসাব জুলাই–জুন হবে") +
+    srow("ডিফল্ট Payment", `<select class="sel-sm" data-change="prefSelect" data-key="defMethod">${opt(f ? f.paymentMethods : [], P.defMethod)}</select>`) +
+    srow("ডিফল্ট Category", `<select class="sel-sm" data-change="prefSelect" data-key="defCategory">${opt(f ? f.expenseCategories : [], P.defCategory)}</select>`) +
+    srow("ব্যাকআপ রিমাইন্ডার", tgl("remind", P.remind), "৩০ দিন ব্যাকআপ না নিলে মনে করাবে") +
+    srow("মোছার আগে নিশ্চিতকরণ", tgl("confirmDel", P.confirmDel), "বন্ধ থাকলেও মোছার পর Undo পাবেন");
+
+  const bk = P.lastBackup ? `সর্বশেষ ব্যাকআপ: ${fmtDate(P.lastBackup)}` : "এখনো ব্যাকআপ নেওয়া হয়নি";
+  $("backupInfo").textContent = bk;
+
+  $("securitySettings").innerHTML =
+    srow("অ্যাপ লক (PIN)", P.pinHash
+      ? `<div class="btn-row"><button class="btn btn-sec btn-sm" data-action="pinChange">বদলান</button><button class="btn btn-danger btn-sm" data-action="pinOff">বন্ধ করুন</button></div>`
+      : `<button class="btn btn-sm" data-action="pinSet">PIN সেট করুন</button>`,
+      P.pinHash ? "অ্যাপ খুলতে ৪ সংখ্যার PIN লাগবে" : "অ্যাপ খুলতে ৪ সংখ্যার PIN লাগবে") +
+    `<div class="hint">PIN শুধু পর্দা আড়াল করে, ব্যাংকের মতো এনক্রিপশন নয়। ভুলে গেলে সাইন আউট করে আবার ঢুকতে হবে।</div>`;
+
+  $("aboutSettings").innerHTML =
+    srow("অ্যাপ ভার্শন", `<b>${APP_VERSION_LABEL}</b>`) +
+    srow("নতুন ভার্শন", `<button class="btn btn-sec btn-sm" data-action="checkUpdate">আপডেট আছে কি?</button>`) +
+    srow(S.user ? esc(S.user.name) : "অ্যাকাউন্ট", `<button class="btn btn-danger btn-sm" data-action="signOut">${S.user && S.user.mode === "local" ? "Exit" : "Sign out"}</button>`, S.user ? esc(S.user.email) : "");
+}
+
+function renderBudgetSettings(f) {
+  $("setBudget").value = f.budgetMonthly || "";
+  $("setLowBal").value = f.lowBalance || "";
+  $("recurringList").innerHTML = f.recurring.length
+    ? f.recurring.map((r) => `<div class="srow"><div class="sl">${esc(r.name)}<small>প্রতি মাসের ${toBnDigits(r.day)} তারিখ • ${esc(r.category || "")} • ${esc(r.method || "")}</small></div>
+        <div style="display:flex; gap:8px; align-items:center;"><b>${fmtMoney(r.amount)}</b>
+        <button class="tag-btn danger" data-action="delRecurring" data-id="${esc(r.id)}" aria-label="Remove ${esc(r.name)}">✕</button></div></div>`).join("")
+    : `<div class="empty-note">কোনো নিয়মিত খরচ নেই</div>`;
+}
+
+function saveBudget() {
+  const f = getActive();
+  if (!f) return;
+  f.budgetMonthly = Math.max(0, num($("setBudget").value));
+  f.lowBalance = Math.max(0, num($("setLowBal").value));
+  store().saveFolder(f);
+  renderAll();
+  toast("বাজেট সেভ হয়েছে।");
+}
+
+function setPref(d) {
+  P[d.key] = d.key === "fyStart" ? Number(d.val) : d.val;
+  savePrefs();
+  applyPrefs();
+  renderAll();
+}
+
+function togglePref(d) {
+  P[d.key] = !P[d.key];
+  savePrefs();
+  renderAll();
+}
+
+/* ------------------------------ recurring expenses --------------------------- */
+function openRecurring() {
+  const f = getActive();
+  if (!f) return;
+  $("recName").value = "";
+  $("recAmount").value = "";
+  $("recDay").value = "1";
+  const fill = (id, list, sel) => { $(id).innerHTML = list.map((v) => `<option value="${esc(v)}" ${sameName(v, sel) ? "selected" : ""}>${esc(v)}</option>`).join(""); };
+  fill("recCat", f.expenseCategories, pickDefault(f.expenseCategories, P.defCategory));
+  fill("recMethod", f.paymentMethods, pickDefault(f.paymentMethods, P.defMethod));
+  hideEl("recMsg");
+  openModal("recModal");
+}
+
+const monthAdd = (ym, n) => {
+  let [y, m] = ym.split("-").map(Number);
+  m += n;
+  y += Math.floor((m - 1) / 12);
+  m = (((m - 1) % 12) + 12) % 12 + 1;
+  return `${y}-${pad2(m)}`;
+};
+
+function saveRecurring() {
+  const f = getActive();
+  if (!f) return;
+  const name = $("recName").value.trim();
+  const amount = Number($("recAmount").value);
+  const day = Math.min(28, Math.max(1, Math.round(Number($("recDay").value)) || 1));
+  if (!name || isVat(name)) return setMsg("recMsg", "err", "একটি নাম লিখুন (যেমন: বাসা ভাড়া)।");
+  if (!amount || amount <= 0) return setMsg("recMsg", "err", "টাকার পরিমাণ লিখুন।");
+  const today = todayISO();
+  const cur = today.slice(0, 7);
+  // Start from the next occurrence so this month's bill you may have already entered is not duplicated.
+  const last = Number(today.slice(8, 10)) >= day ? cur : monthAdd(cur, -1);
+  f.recurring.push({ id: uid("rec"), name, amount, day, category: $("recCat").value, method: $("recMethod").value, last });
+  store().saveFolder(f);
+  closeModal("recModal");
+  renderAll();
+  toast("নিয়মিত খরচ যোগ হয়েছে।");
+  runRecurring(f);
+}
+
+function delRecurring(d) {
+  const f = getActive();
+  if (!f) return;
+  f.recurring = f.recurring.filter((r) => r.id !== d.id);
+  store().saveFolder(f);
+  renderAll();
+}
+
+function runRecurring(f) {
+  if (!f || !f.recurring || f.recurring.length === 0) return;
+  const today = todayISO();
+  const curYM = today.slice(0, 7);
+  const curDay = Number(today.slice(8, 10));
+  const made = [];
+  let changed = false;
+  let n = maxReceipt(f, "expense");
+  f.recurring.forEach((r) => {
+    let ym = r.last ? monthAdd(r.last, 1) : curYM;
+    let guard = 0;
+    while (ym <= curYM && guard++ < 24) {
+      if (ym < curYM || curDay >= r.day) {
+        const id = `exp_rec_${r.id}_${ym}`;
+        if (!f.expenses.some((e) => e.id === id)) {
+          made.push(normalizeEntry({
+            id, receiptNo: fmtReceipt("expense", ++n), date: `${ym}-${pad2(r.day)}`, payer: f.defaultPayer || "Self",
+            category: r.category || f.expenseCategories[0] || "", item: r.name, qty: "", unit: "", amount: r.amount,
+            method: r.method || f.paymentMethods[0] || "", status: CFG.ACTIVE, createdAt: new Date().toISOString()
+          }, "expense"));
+        }
+        r.last = ym;
+        changed = true;
+      } else break;
+      ym = monthAdd(ym, 1);
+    }
+  });
+  if (made.length) { made.forEach((e) => upsertLocal(f, e)); store().saveEntries(f, made); }
+  if (changed) store().saveFolder(f);
+  if (made.length) { renderAll(); toast(`${toBnDigits(made.length)}টি নিয়মিত খরচ যোগ হয়েছে।`); }
+}
+
+/* ----------------------------------- PIN lock -------------------------------- */
+const LOCK = { mode: "", buf: "", first: "", next: "", busy: false };
+let lastHidden = 0;
+
+async function hashPin(pin) {
+  const str = (P.pinSalt || "") + ":" + pin;
+  try {
+    const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(str));
+    return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
+  } catch {
+    return "w" + btoa(unescape(encodeURIComponent(str)));
+  }
+}
+
+function showLock(mode, title, next) {
+  LOCK.mode = mode; LOCK.buf = ""; LOCK.first = ""; LOCK.next = next || ""; LOCK.busy = false;
+  $("lockTitle").textContent = title;
+  $("lockMsg").textContent = "";
+  $("lockForgot").classList.toggle("hidden", mode !== "unlock");
+  $("lockCancel").classList.toggle("hidden", mode === "unlock");
+  drawLockDots();
+  showEl("lockView");
+}
+
+function drawLockDots() {
+  $("lockDots").innerHTML = [0, 1, 2, 3].map((i) => `<i class="${i < LOCK.buf.length ? "f" : ""}"></i>`).join("");
+}
+
+function lockKey(d) {
+  if (LOCK.busy) return;
+  if (d.k === "del") LOCK.buf = LOCK.buf.slice(0, -1);
+  else if (LOCK.buf.length < 4) LOCK.buf += d.k;
+  drawLockDots();
+  if (LOCK.buf.length === 4) { LOCK.busy = true; setTimeout(lockComplete, 120); }
+}
+
+async function lockComplete() {
+  const pin = LOCK.buf;
+  LOCK.buf = "";
+  try { await lockStep(pin); } finally { LOCK.busy = false; }
+}
+
+async function lockStep(pin) {
+  const bad = (msg) => { $("lockMsg").textContent = msg; drawLockDots(); $("lockDots").classList.add("shake"); setTimeout(() => $("lockDots").classList.remove("shake"), 400); };
+  if (LOCK.mode === "unlock" || LOCK.mode === "verify") {
+    if ((await hashPin(pin)) !== P.pinHash) return bad("ভুল PIN, আবার চেষ্টা করুন");
+    if (LOCK.mode === "unlock") { hideEl("lockView"); return; }
+    if (LOCK.next === "off") {
+      P.pinHash = ""; P.pinSalt = ""; savePrefs(); hideEl("lockView"); renderAll(); toast("PIN বন্ধ হয়েছে।");
+    } else showLock("set1", "নতুন PIN দিন");
+    return;
+  }
+  if (LOCK.mode === "set1") {
+    LOCK.first = pin; LOCK.mode = "set2"; $("lockTitle").textContent = "আবার একই PIN দিন"; drawLockDots();
+    return;
+  }
+  if (LOCK.mode === "set2") {
+    if (pin !== LOCK.first) { LOCK.mode = "set1"; $("lockTitle").textContent = "নতুন PIN দিন"; return bad("মেলেনি, আবার প্রথম থেকে দিন"); }
+    P.pinSalt = uid("s");
+    P.pinHash = await hashPin(pin);
+    savePrefs();
+    hideEl("lockView");
+    renderAll();
+    toast("PIN চালু হয়েছে।");
+  }
+}
+
+async function lockForgot() {
+  let mode = "";
+  try { mode = localStorage.getItem(CFG.MODE_KEY) || ""; } catch { /* ignore */ }
+  if (mode === "google") {
+    if (!confirm("PIN মুছে Sign out করা হবে। আবার Google দিয়ে ঢুকলে আপনার ক্লাউডের ডেটা ফিরে পাবেন। এগিয়ে যাবেন?")) return;
+    try { if (fb && fb.auth) await fb.A.signOut(fb.auth); } catch { /* ignore */ }
+  } else {
+    if (!confirm("এই ডিভাইসের সব ডেটা মুছে PIN রিসেট হবে। (আগে ব্যাকআপ নিয়ে থাকলে Restore করা যাবে)। নিশ্চিত?")) return;
+    try { localStorage.removeItem(CFG.LOCAL_KEY); localStorage.removeItem(CFG.LEGACY_LOCAL_KEY); } catch { /* ignore */ }
+  }
+  try { localStorage.removeItem(CFG.MODE_KEY); } catch { /* ignore */ }
+  P.pinHash = ""; P.pinSalt = ""; savePrefs();
+  location.reload();
+}
+
 function renderAll() {
   if (!S.user) return;
   renderFolders();
@@ -1854,6 +2260,8 @@ function renderAll() {
   renderDashboard(f);
   renderLedgers(f);
   renderSettings(f);
+  renderAppSettings(f);
+  renderBudgetSettings(f);
 }
 
 /* ------------------------------ events & actions ---------------------------- */
@@ -1886,6 +2294,17 @@ const ACTIONS = {
   addItem: () => openItemModal(null),
   editItem: (d) => openItemModal(getActive().items.find((i) => i.id === d.id)),
   delItem, saveItem, exportJson, importJson,
+  setPref, togglePref, saveBudget, openRecurring, saveRecurring, delRecurring,
+  lockKey, lockForgot,
+  lockCancel: () => hideEl("lockView"),
+  pinSet: () => showLock("set1", "নতুন PIN দিন"),
+  pinChange: () => showLock("verify", "বর্তমান PIN দিন", "change"),
+  pinOff: () => showLock("verify", "PIN বন্ধ করতে বর্তমান PIN দিন", "off"),
+  checkUpdate: async () => {
+    if (!swReg) return toast("এই ব্রাউজারে আপডেট চেক চলে না।");
+    try { await swReg.update(); } catch { return toast("ইন্টারনেট সংযোগ দেখুন।"); }
+    if (swReg.waiting) showUpdate(swReg.waiting); else toast("আপনি সর্বশেষ ভার্শনেই আছেন।");
+  },
   applyUpdate: () => {
     if (waitingWorker) { applyingUpdate = true; waitingWorker.postMessage({ type: "SKIP_WAITING" }); }
     else location.reload();
@@ -1909,7 +2328,8 @@ const ON_CHANGE = {
   },
   csvFile: onCsvFile,
   jsonFile: onJsonFile,
-  expRow: onExpRowInput
+  expRow: onExpRowInput,
+  prefSelect: (el) => { P[el.dataset.key] = el.value; savePrefs(); }
 };
 
 const ON_INPUT = {
@@ -1957,6 +2377,7 @@ function showUpdate(worker) {
 function registerSW() {
   if (!("serviceWorker" in navigator) || !/^https?:$/.test(location.protocol)) return;
   navigator.serviceWorker.register("./sw.js").then((reg) => {
+    swReg = reg;
     if (reg.waiting && navigator.serviceWorker.controller) showUpdate(reg.waiting);
     reg.addEventListener("updatefound", () => {
       const nw = reg.installing;
@@ -1973,8 +2394,20 @@ function registerSW() {
 
 /* ------------------------------------- boot --------------------------------- */
 async function boot() {
+  applyPrefs();
   bindEvents();
   registerSW();
+  if (P.pinHash) showLock("unlock", "PIN দিন");
+  if (window.matchMedia) {
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    const onScheme = () => { if (P.theme === "auto") { applyPrefs(); renderAll(); } };
+    mq.addEventListener ? mq.addEventListener("change", onScheme) : mq.addListener(onScheme);
+    wideMQ.addEventListener ? wideMQ.addEventListener("change", scheduleRender) : wideMQ.addListener(scheduleRender);
+  }
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) { lastHidden = Date.now(); return; }
+    if (P.pinHash && lastHidden && Date.now() - lastHidden > 60000 && $("lockView").classList.contains("hidden")) showLock("unlock", "PIN দিন");
+  });
   let lastMode = "";
   try { lastMode = localStorage.getItem(CFG.MODE_KEY) || ""; } catch { /* ignore */ }
 
