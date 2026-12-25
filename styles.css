@@ -967,3 +967,8 @@ table.matrix th:first-child { background: var(--forest); }
   .sel-sm { max-width: 50%; }
 }
 
+/* v2.2.0 */
+.folder-card .folder-name, .folder-name { font-weight: 800; font-size: calc(19px * var(--fs)); }
+.lock-bio { text-decoration: none; font-weight: 700; font-size: 16px; color: var(--forest, #1f6b4a); }
+.dep-row { margin-top: 8px; }
+
