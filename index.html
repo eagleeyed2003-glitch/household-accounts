@@ -315,6 +315,31 @@
       </div>
 
       <div class="card">
+        <h3 style="margin:0 0 4px; font-size:16px; color:var(--royal);">রিপোর্ট (PDF)</h3>
+        <div class="hint" style="margin-bottom:8px;">তারিখ বেছে এই ফোল্ডারের Deposit ও Expense-এর হিসাব দেখুন বা PDF করুন। বাতিল এন্ট্রি ধরা হয় না।</div>
+        <div class="row-2 keep">
+          <div><label for="repFrom">শুরু</label><input id="repFrom" type="date" /></div>
+          <div><label for="repTo">শেষ</label><input id="repTo" type="date" /></div>
+        </div>
+        <div class="btn-row" style="margin-top:8px;">
+          <button class="btn btn-sec btn-sm" data-action="repQuick" data-r="today">আজ</button>
+          <button class="btn btn-sec btn-sm" data-action="repQuick" data-r="month">এই মাস</button>
+          <button class="btn btn-sec btn-sm" data-action="repQuick" data-r="year">এই বছর</button>
+        </div>
+        <label for="repLang">ভাষা / Language</label>
+        <select id="repLang" data-change="prefSelect" data-key="repLang"><option value="bn">বাংলা</option><option value="en">English</option></select>
+        <label style="display:flex; align-items:center; gap:8px; font-weight:600;"><input id="repOptCat" type="checkbox" checked /> খাত অনুযায়ী সারাংশ</label>
+        <label style="display:flex; align-items:center; gap:8px; font-weight:600;"><input id="repOptQty" type="checkbox" checked /> আইটেম অনুযায়ী পরিমাণ</label>
+        <label style="display:flex; align-items:center; gap:8px; font-weight:600;"><input id="repOptList" type="checkbox" /> প্রতিটি এন্ট্রির তালিকা</label>
+        <div class="btn-row" style="margin-top:12px;">
+          <button class="btn btn-royal btn-sm" data-action="repShow">দেখান</button>
+          <button class="btn btn-sm" data-action="repPdf">PDF ডাউনলোড</button>
+        </div>
+        <div class="hint">PDF চাপলে প্রিন্ট পর্দা আসবে। সেখানে "Save as PDF" বেছে সেভ করুন।</div>
+        <div id="repPreview" style="overflow-x:auto; margin-top:10px;"></div>
+      </div>
+
+      <div class="card">
         <h3 style="margin:0 0 4px; font-size:16px; color:var(--royal);">Backup &amp; Restore</h3>
         <div class="hint" style="margin-bottom:10px;">Backup covers all folders. Restoring always adds the folders as new copies, so nothing is overwritten.</div>
         <div id="backupInfo" class="hint" style="margin:0 0 8px; font-weight:700;"></div>
@@ -524,7 +549,7 @@
           </div>
           <div>
             <label for="eeUnit">Unit</label>
-            <select id="eeUnit"></select>
+            <select id="eeUnit" data-change="eeUnit"></select>
           </div>
         </div>
       </div>
@@ -648,6 +673,7 @@
   </div>
   <div id="toastBox" class="toast hidden" role="status"></div>
 
+  <div id="printArea"></div>
   <script type="module" src="app.js"></script>
 </body>
 </html>
