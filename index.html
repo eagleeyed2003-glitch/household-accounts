@@ -383,9 +383,6 @@
       </div>
       <label for="newFolderNote">Note (Optional)</label>
       <input id="newFolderNote" type="text" placeholder="Short description of this account folder" />
-      <label style="display:flex; align-items:center; gap:8px; font-weight:600;">
-        <input id="newFolderSeed" type="checkbox" checked /> Start with sample categories, items and payment methods
-      </label>
       <div id="folderModalErr" class="alert-box alert-err hidden"></div>
       <div class="btn-row" style="margin-top:14px;">
         <button class="btn" data-action="createFolder">Create Folder</button>
@@ -401,31 +398,24 @@
         <h2 id="depTitle" style="color:var(--forest);">New Deposit</h2>
         <button class="close-x" data-action="closeModal" data-id="depositModal" aria-label="Close">✕</button>
       </div>
-      <div class="row-2">
+      <label for="depDate">Date</label>
+      <input id="depDate" type="date" />
+      <div class="row-2 keep">
         <div>
-          <label for="depDate">Date</label>
-          <input id="depDate" type="date" />
-        </div>
-        <div>
-          <label for="depPayer">Payer Name</label>
-          <input id="depPayer" type="text" />
-        </div>
-      </div>
-      <label for="depCat">Category</label>
-      <select id="depCat" data-change="selectNew" data-input-id="depCatNew"></select>
-      <input id="depCatNew" class="hidden" placeholder="Type new category name" style="margin-top:6px;" />
-
-      <div class="row-2">
-        <div>
-          <label for="depAmount">Amount</label>
-          <input id="depAmount" type="number" min="0" step="0.01" inputmode="decimal" />
+          <label for="depCat">Category</label>
+          <select id="depCat" data-change="selectNew" data-input-id="depCatNew"></select>
         </div>
         <div>
           <label for="depMethod">Payment Method</label>
           <select id="depMethod" data-change="selectNew" data-input-id="depMethodNew"></select>
         </div>
       </div>
+      <input id="depCatNew" class="hidden" placeholder="Type new category name" style="margin-top:6px;" />
       <input id="depMethodNew" class="hidden" placeholder="Type new payment method" style="margin-top:6px;" />
+
+      <div id="depRowsContainer" style="margin-top:10px;"></div>
+      <button id="addDepRowBtn" class="btn-dashed" data-action="addDepRow">+ Add another name</button>
+      <div id="depSumTotal" class="cat-heading" style="margin-top:10px;">Total: 0</div>
 
       <div id="depMsg" class="alert-box hidden"></div>
       <div class="btn-row" style="margin-top:14px;">
@@ -640,11 +630,13 @@
         <button data-action="lockKey" data-k="7">7</button><button data-action="lockKey" data-k="8">8</button><button data-action="lockKey" data-k="9">9</button>
         <span></span><button data-action="lockKey" data-k="0">0</button><button data-action="lockKey" data-k="del" aria-label="Delete">⌫</button>
       </div>
+      <button id="lockBio" class="lock-link lock-bio hidden" data-action="lockBio">👆 আঙুলের ছাপ দিয়ে খুলুন</button>
       <button id="lockForgot" class="lock-link" data-action="lockForgot">PIN ভুলে গেছেন?</button>
       <button id="lockCancel" class="lock-link hidden" data-action="lockCancel">বাতিল</button>
     </div>
   </div>
 
+  <datalist id="payerDatalist"></datalist>
   <datalist id="expCatDatalist"></datalist>
   <datalist id="itemDatalist"></datalist>
   <input id="fileCsv" type="file" accept=".csv,.tsv,.txt,text/csv" class="hidden" data-change="csvFile" />
