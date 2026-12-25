@@ -89,10 +89,10 @@ function uid(prefix) {
 
 /* ------------------------- device preferences (this phone only) ------------- */
 const PREF_KEY = "household_pwa_prefs_v1";
-const APP_VERSION_LABEL = "2.2.0";
+const APP_VERSION_LABEL = "2.3.0";
 const PREF_DEFAULTS = {
   theme: "auto", fs: "L", view: "card", color: "green", currency: "none", digits: "en", fyStart: 1,
-  defMethod: "", defCategory: "", remind: true, confirmDel: true, lastBackup: "", pinHash: "", pinSalt: "", bioId: ""
+  defMethod: "", defCategory: "", remind: true, confirmDel: true, lastBackup: "", pinHash: "", pinSalt: "", bioId: "", repLang: "bn"
 };
 const FS_SCALE = { S: 0.9, N: 1, L: 1.15, XL: 1.3 };
 const COLORS = {
@@ -866,7 +866,7 @@ function setTabUI(tab) {
     $("nav" + t.charAt(0).toUpperCase() + t.slice(1)).classList.toggle("active", t === tab);
   });
   $("topBar").classList.toggle("expense-mode", tab === "expenses" && Boolean(getActive()));
-  if (tab === "settings") fillFolderSettings();
+  if (tab === "settings") { fillFolderSettings(); initReportDefaults(); }
   window.scrollTo({ top: 0 });
 }
 
@@ -965,6 +965,7 @@ function openFolder(id) {
   S.activeId = id;
   S.tab = "dashboard";
   navDo(() => navPush({ l: 1, id, tab: "dashboard", m: 0 }));
+  $("repFrom").value = ""; $("repTo").value = ""; $("repPreview").innerHTML = "";
   S.selDep.clear();
   S.selExp.clear();
   S.filter = { deposit: { month: "", q: "" }, expense: { month: "", q: "" } };
@@ -1143,6 +1144,7 @@ function saveDeposit() {
 }
 
 /* ---------------------------- expense entry (add) --------------------------- */
+const NA_UNIT = "_na_";
 const X = { sel: new Set(), vatOn: false, rows: [], seq: 0 };
 
 function openExpense() {
@@ -1310,7 +1312,8 @@ function renderExpenseRows() {
   $("expCatDatalist").innerHTML = f.expenseCategories.map((c) => `<option value="${esc(c)}"></option>`).join("");
   $("itemDatalist").innerHTML = f.items.map((it) => `<option value="${esc(it.name)}"></option>`).join("");
   $("expRowsContainer").innerHTML = X.rows.map((r) => {
-    const units = f.units.includes(r.unit) || !r.unit ? f.units : [...f.units, r.unit];
+    const units = f.units.includes(r.unit) || !r.unit || r.unit === NA_UNIT ? f.units : [...f.units, r.unit];
+    const na = r.unit === NA_UNIT;
     return `
     <div class="item-card" id="expCard_${r.rid}">
       <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:6px;">
@@ -1325,12 +1328,21 @@ function renderExpenseRows() {
         <div><label>Category</label><input id="rCat_${r.rid}" list="expCatDatalist" value="${esc(r.category)}" placeholder="Type category name" data-input="expRow" data-rid="${r.rid}" data-field="category" /></div>
       </div>`}
       <div class="exp-trio">
-        <div><label>Qty</label><input id="rQty_${r.rid}" type="number" min="0" step="0.001" inputmode="decimal" value="${esc(r.qty)}" data-input="expRow" data-rid="${r.rid}" data-field="qty" /></div>
-        <div><label>Unit</label><select id="rUnit_${r.rid}" data-input="expRow" data-change="expRow" data-rid="${r.rid}" data-field="unit">${units.map((u) => `<option value="${esc(u)}" ${u === r.unit ? "selected" : ""}>${esc(u)}</option>`).join("")}</select></div>
+        <div><label>Qty</label><input id="rQty_${r.rid}" type="number" min="0" step="0.001" inputmode="decimal" value="${na ? "" : esc(r.qty)}" ${na ? 'disabled placeholder="❌"' : ""} data-input="expRow" data-rid="${r.rid}" data-field="qty" /></div>
+        <div><label>Unit</label><select id="rUnit_${r.rid}" data-input="expRow" data-change="expRow" data-rid="${r.rid}" data-field="unit">${units.map((u) => `<option value="${esc(u)}" ${u === r.unit ? "selected" : ""}>${esc(u)}</option>`).join("")}<option value="${NA_UNIT}" ${na ? "selected" : ""}>❌ নেই</option></select></div>
         <div><label>Amount</label><input id="rAmt_${r.rid}" type="number" min="0" step="0.01" inputmode="decimal" value="${esc(r.amount)}" data-input="expRow" data-rid="${r.rid}" data-field="amount" /></div>
       </div>
     </div>`;
   }).join("");
+}
+
+function syncQtyNA(row) {
+  const q = $("rQty_" + row.rid);
+  if (!q) return;
+  const na = row.unit === NA_UNIT;
+  q.disabled = na;
+  q.placeholder = na ? "❌" : "";
+  if (na) { q.value = ""; row.qty = ""; }
 }
 
 function onExpRowInput(el) {
@@ -1339,6 +1351,7 @@ function onExpRowInput(el) {
   if (!row || !f) return;
   const field = el.dataset.field;
   row[field] = el.value;
+  if (field === "unit") syncQtyNA(row);
   if (field === "item" && !row.fixed) {
     const known = f.items.find((it) => sameName(it.name, el.value));
     if (known) {
@@ -1348,6 +1361,7 @@ function onExpRowInput(el) {
       const u = $("rUnit_" + row.rid);
       if (c) c.value = row.category;
       if (u && [...u.options].some((o) => o.value === row.unit)) u.value = row.unit;
+      syncQtyNA(row);
     }
   }
   recalcExpenseTotals();
@@ -1409,12 +1423,13 @@ function saveExpenseBatch() {
   for (let i = 0; i < X.rows.length; i++) {
     const r = X.rows[i];
     const item = String(r.item).trim();
-    const qty = Number(r.qty);
+    const na = r.unit === NA_UNIT;
+    const qty = na ? "" : Number(r.qty);
     const amount = Number(r.amount);
     if (!item || isVat(item)) return setMsg("expMsg2", "err", `Row ${i + 1}: enter a valid item name.`);
-    if (!qty || qty <= 0) return setMsg("expMsg2", "err", `Row ${i + 1} (${item}): enter quantity greater than 0.`);
+    if (!na && (!qty || qty <= 0)) return setMsg("expMsg2", "err", `Row ${i + 1} (${item}): enter quantity greater than 0 (or choose ❌ in Unit if not applicable).`);
     if (!amount || amount <= 0) return setMsg("expMsg2", "err", `Row ${i + 1} (${item}): enter amount greater than 0.`);
-    lines.push({ item, category: String(r.category).trim() || f.expenseCategories[0] || "Grocery", qty, unit: String(r.unit).trim() || "pcs", amount });
+    lines.push({ item, category: String(r.category).trim() || f.expenseCategories[0] || "Grocery", qty, unit: na ? "" : (String(r.unit).trim() || "pcs"), amount });
   }
   let vat = 0;
   if (X.vatOn) {
@@ -1431,9 +1446,9 @@ function saveExpenseBatch() {
   const made = [];
   lines.forEach((ln, idx) => {
     folderChanged = ensureInList(f.expenseCategories, ln.category) || folderChanged;
-    folderChanged = ensureInList(f.units, ln.unit) || folderChanged;
+    if (ln.unit) folderChanged = ensureInList(f.units, ln.unit) || folderChanged;
     if (!f.items.some((it) => sameName(it.name, ln.item))) {
-      f.items.push({ id: uid("itm"), name: ln.item, unit: ln.unit, category: ln.category });
+      f.items.push({ id: uid("itm"), name: ln.item, unit: ln.unit || f.units[0] || "pcs", category: ln.category });
       folderChanged = true;
     }
     made.push(normalizeEntry({
@@ -1472,15 +1487,24 @@ function editExpense(id) {
   $("itemDatalist").innerHTML = f.items.map((it) => `<option value="${esc(it.name)}"></option>`).join("");
   if (!vat) {
     $("eeItem").value = e.item;
-    $("eeQty").value = e.qty;
+    const isNA = !e.unit && (e.qty === "" || e.qty == null);
+    $("eeQty").value = isNA ? "" : e.qty;
     initSelectNew("eeCat", "eeCatNew", f.expenseCategories, e.category, "Type new category name");
     const units = f.units.includes(e.unit) || !e.unit ? f.units : [...f.units, e.unit];
-    $("eeUnit").innerHTML = units.map((u) => `<option value="${esc(u)}">${esc(u)}</option>`).join("");
-    $("eeUnit").value = e.unit || units[0];
+    $("eeUnit").innerHTML = units.map((u) => `<option value="${esc(u)}">${esc(u)}</option>`).join("") + `<option value="${NA_UNIT}">❌ নেই (প্রযোজ্য নয়)</option>`;
+    $("eeUnit").value = isNA ? NA_UNIT : (e.unit || units[0]);
+    syncEditQtyNA();
   }
   initSelectNew("eeMethod", "eeMethodNew", f.paymentMethods, e.method, "Type payment method");
   hideEl("eeMsg");
   openModal("expEditModal");
+}
+
+function syncEditQtyNA() {
+  const na = $("eeUnit").value === NA_UNIT;
+  $("eeQty").disabled = na;
+  $("eeQty").placeholder = na ? "❌" : "";
+  if (na) $("eeQty").value = "";
 }
 
 function saveExpEdit() {
@@ -1503,15 +1527,16 @@ function saveExpEdit() {
   } else {
     const item = $("eeItem").value.trim();
     const cat = readSelectNew("eeCat", "eeCatNew");
-    const qty = Number($("eeQty").value);
-    const unit = $("eeUnit").value;
+    const na = $("eeUnit").value === NA_UNIT;
+    const qty = na ? "" : Number($("eeQty").value);
+    const unit = na ? "" : $("eeUnit").value;
     if (!item || isVat(item)) return setMsg("eeMsg", "err", "Enter a valid item name.");
     if (!cat) return setMsg("eeMsg", "err", "Please select or type a category.");
-    if (!qty || qty <= 0) return setMsg("eeMsg", "err", "Enter quantity greater than 0.");
+    if (!na && (!qty || qty <= 0)) return setMsg("eeMsg", "err", "Enter quantity greater than 0 (or choose ❌ in Unit if not applicable).");
     changed = ensureInList(f.expenseCategories, cat) || changed;
-    changed = ensureInList(f.units, unit) || changed;
+    if (unit) changed = ensureInList(f.units, unit) || changed;
     if (!f.items.some((it) => sameName(it.name, item))) {
-      f.items.push({ id: uid("itm"), name: item, unit, category: cat });
+      f.items.push({ id: uid("itm"), name: item, unit: unit || f.units[0] || "pcs", category: cat });
       changed = true;
     }
     entry = { ...old, date, payer, amount, method, item, category: cat, qty, unit, updatedAt: new Date().toISOString() };
@@ -2126,7 +2151,7 @@ function renderLedgers(f) {
 
   $("expenseTableBody").innerHTML = exp.map((e) => row("expense", S.selExp, e,
     `<td>${esc(e.receiptNo)}</td><td>${esc(fmtDate(e.date))}</td><td>${esc(e.payer)}</td><td>${esc(e.category)}</td><td>${esc(e.item)}</td>
-     <td class="num">${e.qty === "" ? "" : esc(e.qty)}</td><td>${esc(e.unit || "")}</td><td class="num">${fmtMoney(e.amount)}</td>
+     <td class="num">${e.qty === "" || e.qty == null ? "—" : esc(e.qty)}</td><td>${esc(e.unit || "—")}</td><td class="num">${fmtMoney(e.amount)}</td>
      <td>${esc(e.method)}</td><td>${statusBadge(e)}</td>`)).join("")
     || `<tr><td colspan="12" style="text-align:center; color:var(--muted);">No expenses to show</td></tr>`;
 }
@@ -2324,6 +2349,125 @@ function runRecurring(f) {
   if (made.length) { renderAll(); toast(`${toBnDigits(made.length)}টি নিয়মিত খরচ যোগ হয়েছে।`); }
 }
 
+/* ----------------------------------- report ---------------------------------- */
+const REP_L = {
+  bn: {
+    title: "হিসাব রিপোর্ট", folder: "ফোল্ডার", period: "সময়কাল", gen: "তৈরির তারিখ",
+    bf: "শুরুর জের", dep: "মোট জমা (Deposit)", exp: "মোট খরচ (Expense)", close: "শেষ ব্যালেন্স",
+    depCat: "Deposit – খাত অনুযায়ী", expCat: "Expense – খাত অনুযায়ী", qty: "আইটেম অনুযায়ী পরিমাণ",
+    depList: "Deposit এন্ট্রি", expList: "Expense এন্ট্রি", rec: "রসিদ নং", date: "তারিখ", name: "নাম", cat: "খাত",
+    item: "আইটেম", q: "পরিমাণ", amt: "টাকা", total: "মোট", none: "কোনো এন্ট্রি নেই", note: "বাতিল (Cancelled) এন্ট্রি হিসাবে ধরা হয়নি।"
+  },
+  en: {
+    title: "Account Report", folder: "Folder", period: "Period", gen: "Generated",
+    bf: "Brought forward", dep: "Total Deposit", exp: "Total Expense", close: "Closing balance",
+    depCat: "Deposit by category", expCat: "Expense by category", qty: "Item-wise quantity",
+    depList: "Deposit entries", expList: "Expense entries", rec: "Receipt", date: "Date", name: "Name", cat: "Category",
+    item: "Item", q: "Quantity", amt: "Amount", total: "Total", none: "No entries", note: "Cancelled entries are not counted."
+  }
+};
+
+function initReportDefaults() {
+  if (!$("repFrom").value) $("repFrom").value = todayISO().slice(0, 8) + "01";
+  if (!$("repTo").value) $("repTo").value = todayISO();
+  $("repLang").value = P.repLang || "bn";
+}
+
+function repQuick(d) {
+  const t = todayISO();
+  if (d.r === "today") { $("repFrom").value = t; $("repTo").value = t; }
+  else if (d.r === "month") { $("repFrom").value = t.slice(0, 8) + "01"; $("repTo").value = t; }
+  else { $("repFrom").value = yearStartISO(fyOf(t)); $("repTo").value = t; }
+  repShow();
+}
+
+function buildReport(f, from, to, lang, o) {
+  const L = REP_L[lang] || REP_L.bn;
+  const act = (a) => a.filter((e) => e.status === CFG.ACTIVE);
+  const sum = (a) => a.reduce((s, e) => s + num(e.amount), 0);
+  const inR = (e) => e.date >= from && e.date <= to;
+  const byDate = (a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : String(a.receiptNo).localeCompare(String(b.receiptNo)));
+  const deps = act(f.deposits).filter(inR).sort(byDate);
+  const exps = act(f.expenses).filter(inR).sort(byDate);
+  const bf = num(f.openingBalance) + sum(act(f.deposits).filter((e) => e.date < from)) - sum(act(f.expenses).filter((e) => e.date < from));
+  const dTot = sum(deps), eTot = sum(exps);
+  const money = (n) => esc(fmtMoney(n));
+
+  const group = (arr, keyFn) => {
+    const m = new Map();
+    arr.forEach((e) => { const k = keyFn(e) || "—"; m.set(k, (m.get(k) || 0) + num(e.amount)); });
+    return [...m.entries()].sort((a, b) => b[1] - a[1]);
+  };
+  const catTable = (title, arr, tot) => `<h3>${title}</h3><table class="rep-t"><tbody>${
+    arr.length ? arr.map(([k, v]) => `<tr><td>${esc(k)}</td><td class="n">${money(v)}</td></tr>`).join("") : `<tr><td colspan="2">${L.none}</td></tr>`
+  }<tr class="tot"><td>${L.total}</td><td class="n">${money(tot)}</td></tr></tbody></table>`;
+
+  let h = `<div class="rep"><h2>${L.title}</h2>
+    <div class="rep-meta">${L.folder}: <b>${esc(f.name)}</b><br>${L.period}: <b>${esc(fmtDate(from))} – ${esc(fmtDate(to))}</b><br>${L.gen}: ${esc(fmtDate(todayISO()))}</div>
+    <table class="rep-t rep-sum"><tbody>
+      <tr><td>${L.bf}</td><td class="n">${money(bf)}</td></tr>
+      <tr><td>${L.dep}</td><td class="n">${money(dTot)}</td></tr>
+      <tr><td>${L.exp}</td><td class="n">${money(eTot)}</td></tr>
+      <tr class="tot"><td>${L.close}</td><td class="n">${money(bf + dTot - eTot)}</td></tr>
+    </tbody></table>`;
+
+  if (o.cat) {
+    h += catTable(L.depCat, group(deps, (e) => e.category), dTot);
+    h += catTable(L.expCat, group(exps, (e) => e.category), eTot);
+  }
+  if (o.qty) {
+    const m = new Map();
+    exps.forEach((e) => {
+      if (isVat(e.item) || isVat(e.category)) return;
+      const k = lc(e.item);
+      const r = m.get(k) || { name: e.item, units: {}, amt: 0 };
+      if (num(e.qty) > 0 && e.unit) r.units[e.unit] = (r.units[e.unit] || 0) + num(e.qty);
+      r.amt += num(e.amount);
+      m.set(k, r);
+    });
+    const rows = [...m.values()].sort((a, b) => b.amt - a.amt);
+    h += `<h3>${L.qty}</h3><table class="rep-t"><thead><tr><th>${L.item}</th><th>${L.q}</th><th class="n">${L.amt}</th></tr></thead><tbody>${
+      rows.length ? rows.map((r) => `<tr><td>${esc(r.name)}</td><td>${esc(Object.entries(r.units).map(([u, q]) => `${toBnDigits(Math.round(q * 1000) / 1000)} ${u}`).join(" + ") || "—")}</td><td class="n">${money(r.amt)}</td></tr>`).join("") : `<tr><td colspan="3">${L.none}</td></tr>`
+    }</tbody></table>`;
+  }
+  if (o.list) {
+    h += `<h3>${L.depList}</h3><table class="rep-t"><thead><tr><th>${L.rec}</th><th>${L.date}</th><th>${L.name}</th><th>${L.cat}</th><th class="n">${L.amt}</th></tr></thead><tbody>${
+      deps.length ? deps.map((e) => `<tr><td>${esc(e.receiptNo)}</td><td>${esc(fmtDate(e.date))}</td><td>${esc(e.payer)}</td><td>${esc(e.category)}</td><td class="n">${money(e.amount)}</td></tr>`).join("") : `<tr><td colspan="5">${L.none}</td></tr>`
+    }<tr class="tot"><td colspan="4">${L.total}</td><td class="n">${money(dTot)}</td></tr></tbody></table>`;
+    h += `<h3>${L.expList}</h3><table class="rep-t"><thead><tr><th>${L.rec}</th><th>${L.date}</th><th>${L.cat}</th><th>${L.item}</th><th>${L.q}</th><th class="n">${L.amt}</th></tr></thead><tbody>${
+      exps.length ? exps.map((e) => `<tr><td>${esc(e.receiptNo)}</td><td>${esc(fmtDate(e.date))}</td><td>${esc(e.category)}</td><td>${esc(e.item)}</td><td>${num(e.qty) > 0 && e.unit ? esc(toBnDigits(e.qty) + " " + e.unit) : "—"}</td><td class="n">${money(e.amount)}</td></tr>`).join("") : `<tr><td colspan="6">${L.none}</td></tr>`
+    }<tr class="tot"><td colspan="5">${L.total}</td><td class="n">${money(eTot)}</td></tr></tbody></table>`;
+  }
+  return h + `<div class="rep-note">${L.note}</div></div>`;
+}
+
+function repBuildFromForm() {
+  const f = getActive();
+  if (!f) return null;
+  const from = $("repFrom").value, to = $("repTo").value;
+  if (!from || !to) { toast("শুরু ও শেষ তারিখ দিন।"); return null; }
+  if (from > to) { toast("শুরুর তারিখ শেষের তারিখের আগে হতে হবে।"); return null; }
+  const lang = $("repLang").value;
+  return { f, from, to, html: buildReport(f, from, to, lang, { cat: $("repOptCat").checked, qty: $("repOptQty").checked, list: $("repOptList").checked }) };
+}
+
+function repShow() {
+  const r = repBuildFromForm();
+  if (r) $("repPreview").innerHTML = r.html;
+}
+
+function repPdf() {
+  const r = repBuildFromForm();
+  if (!r) return;
+  $("repPreview").innerHTML = r.html;
+  $("printArea").innerHTML = r.html;
+  const oldTitle = document.title;
+  document.title = `Report_${r.f.name.replace(/[^\w\u0980-\u09FF]+/g, "_")}_${r.from}_${r.to}`;
+  const done = () => { document.title = oldTitle; $("printArea").innerHTML = ""; window.removeEventListener("afterprint", done); };
+  window.addEventListener("afterprint", done);
+  setTimeout(() => window.print(), 150);
+}
+
 /* ----------------------------------- PIN lock -------------------------------- */
 const LOCK = { mode: "", buf: "", first: "", next: "", busy: false };
 let lastHidden = 0;
@@ -2512,6 +2656,7 @@ const ACTIONS = {
   addItem: () => openItemModal(null),
   editItem: (d) => openItemModal(getActive().items.find((i) => i.id === d.id)),
   delItem, saveItem, exportJson, importJson,
+  repQuick, repShow, repPdf,
   setPref, togglePref, saveBudget, openRecurring, saveRecurring, delRecurring,
   addDepRow, removeDepRow,
   bioOn: async () => { if (await bioRegister()) { renderAll(); toast("আঙুলের ছাপ চালু হয়েছে।"); } else toast("আঙুলের ছাপ চালু করা যায়নি।"); },
@@ -2548,6 +2693,7 @@ const ON_CHANGE = {
     filteredEntries(f, el.dataset.type).forEach((e) => { if (el.checked) set.add(e.id); else set.delete(e.id); });
     renderLedgers(f);
   },
+  eeUnit: syncEditQtyNA,
   csvFile: onCsvFile,
   jsonFile: onJsonFile,
   expRow: onExpRowInput,
