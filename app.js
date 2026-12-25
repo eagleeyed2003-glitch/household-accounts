@@ -89,10 +89,10 @@ function uid(prefix) {
 
 /* ------------------------- device preferences (this phone only) ------------- */
 const PREF_KEY = "household_pwa_prefs_v1";
-const APP_VERSION_LABEL = "2.1.0";
+const APP_VERSION_LABEL = "2.2.0";
 const PREF_DEFAULTS = {
   theme: "auto", fs: "L", view: "card", color: "green", currency: "none", digits: "en", fyStart: 1,
-  defMethod: "", defCategory: "", remind: true, confirmDel: true, lastBackup: "", pinHash: "", pinSalt: ""
+  defMethod: "", defCategory: "", remind: true, confirmDel: true, lastBackup: "", pinHash: "", pinSalt: "", bioId: ""
 };
 const FS_SCALE = { S: 0.9, N: 1, L: 1.15, XL: 1.3 };
 const COLORS = {
@@ -403,9 +403,11 @@ function makeFolder({ name, date, time, opening, payer, note, seed = true }) {
     openingBalance: opening,
     defaultPayer: (payer || "Self").trim() || "Self",
     note: (note || "").trim(),
+    // Only the Home folder (seed = true) starts with categories and products.
+    // Every folder you create yourself starts with empty lists; you add them as you go.
     depositCategories: seed ? ["Monthly Fund", "Other"] : [],
     expenseCategories: seed ? ["Vegetables", "Grocery"] : [],
-    paymentMethods: seed ? ["Cash", "Card"] : [],
+    paymentMethods: ["Cash", "Card"],
     units: CFG.DEFAULT_UNITS.slice(),
     items: seed ? sampleItems() : []
   });
@@ -413,8 +415,7 @@ function makeFolder({ name, date, time, opening, payer, note, seed = true }) {
 
 function starterFolders() {
   return [
-    makeFolder({ name: "Home / Household Account", note: "Main daily household deposit & grocery tracker" }),
-    makeFolder({ name: "Shared / Friend Expense Fund", note: "Expenses tracked from funds given by others" })
+    makeFolder({ name: "Home / Household Account", note: "Main daily household deposit & grocery tracker" })
   ];
 }
 
@@ -744,6 +745,8 @@ async function signOutNow() {
   S.user = null;
   S.folders = [];
   S.activeId = null;
+  modalStack.length = 0;
+  navReplace({ d: 0, l: 0, m: 0, id: undefined, tab: undefined });
   if (wasFirebase && fb) { try { await fb.A.signOut(fb.auth); } catch (e) { console.warn(e); } }
   updateChrome();
   updateSyncChip();
@@ -794,7 +797,68 @@ function updateChrome() {
   }
 }
 
-function switchTab(tab) {
+/* ------------------------- back button / history stack ----------------------- */
+/* Every screen the user opens adds one history entry, so the phone's Back button
+   undoes the steps in reverse order:  modal -> tab -> folder -> home -> leaves the app.
+   history.state = { d: depth, l: level (0 home, 1 folder, 2 folder tab), id, tab, m: open modals } */
+const modalStack = [];
+let selfPops = 0; // popstate events we caused ourselves (UI is already updated for them)
+let navBusy = false;
+const navQ = [];
+
+const navState = () => history.state || { d: 0, l: 0, m: 0 };
+
+function navFlush() {
+  navBusy = false;
+  while (navQ.length && !navBusy) navQ.shift()();
+}
+
+function navDo(fn) {
+  if (navBusy) navQ.push(fn); else fn();
+}
+
+function navPush(patch) {
+  try {
+    const cur = navState();
+    history.pushState({ ...cur, ...patch, d: (cur.d || 0) + 1 }, "");
+  } catch { /* ignore */ }
+}
+
+function navReplace(patch) {
+  try { history.replaceState({ ...navState(), ...patch }, ""); } catch { /* ignore */ }
+}
+
+/** Go back n entries without touching the UI (the caller already updated it). */
+function navGo(n) {
+  if (n <= 0) return;
+  selfPops++;
+  navBusy = true;
+  try { history.go(-n); } catch { selfPops = 0; navFlush(); return; }
+  setTimeout(() => { if (navBusy) { selfPops = 0; navFlush(); } }, 600); // safety net
+}
+
+function onPopState(ev) {
+  if (selfPops > 0) { selfPops--; navFlush(); return; }
+  const st = ev.state || { d: 0, l: 0, m: 0 };
+  // 1) close modals that are no longer part of this history entry
+  while (modalStack.length > (st.m || 0)) {
+    const id = modalStack.pop();
+    const el = $(id);
+    if (el) el.classList.add("hidden");
+  }
+  // 2) folder / tab
+  if (!S.user) return;
+  if (!st.l) {
+    if (S.activeId) { S.activeId = null; updateChrome(); renderAll(); }
+  } else if (st.id && S.folders.some((f) => f.id === st.id)) {
+    if (S.activeId !== st.id) { S.activeId = st.id; updateChrome(); renderAll(); }
+    const want = st.l === 1 ? "dashboard" : (st.tab || "dashboard");
+    if (S.tab !== want) setTabUI(want);
+  }
+  navFlush();
+}
+
+function setTabUI(tab) {
   S.tab = tab;
   const map = { dashboard: "tabDashboard", deposits: "tabDeposits", expenses: "tabExpenses", settings: "tabSettings" };
   Object.entries(map).forEach(([t, id]) => $(id).classList.toggle("hidden", t !== tab));
@@ -806,6 +870,21 @@ function switchTab(tab) {
   window.scrollTo({ top: 0 });
 }
 
+function switchTab(tab) {
+  if (S.activeId) {
+    const st = navState();
+    if (tab === "dashboard") {
+      // leaving a tab = stepping back one history entry (same as pressing Back)
+      if (st.l === 2) { setTabUI(tab); navGo(1); return; }
+    } else if (st.l === 1) {
+      navDo(() => navPush({ l: 2, tab }));
+    } else if (st.l === 2) {
+      navDo(() => navReplace({ tab }));
+    }
+  }
+  setTabUI(tab);
+}
+
 let renderQueued = false;
 function scheduleRender() {
   if (renderQueued) return;
@@ -814,8 +893,22 @@ function scheduleRender() {
 }
 
 /* ---------------------------------- modals ---------------------------------- */
-function openModal(id) { $(id).classList.remove("hidden"); }
-function closeModal(id) { $(id).classList.add("hidden"); }
+function openModal(id) {
+  $(id).classList.remove("hidden");
+  if (modalStack.includes(id)) return;
+  modalStack.push(id);
+  // push only if the modal is still open when the history is free (it may have closed meanwhile)
+  navDo(() => { if (modalStack.length > (navState().m || 0)) navPush({ m: modalStack.length }); });
+}
+
+function closeModal(id) {
+  $(id).classList.add("hidden");
+  const i = modalStack.indexOf(id);
+  if (i < 0) return;
+  modalStack.splice(i, 1);
+  // drop the history entry this modal added, so Back does not land on an empty step
+  if ((navState().m || 0) > modalStack.length) navGo(1);
+}
 
 /** Fill a <select> with values plus "+ Add new..."; shows the text box when needed. */
 function initSelectNew(selectId, inputId, values, selected, placeholder) {
@@ -844,7 +937,6 @@ function openCreateFolder() {
   $("newFolderOpening").value = "";
   $("newFolderPayer").value = "Self";
   $("newFolderNote").value = "";
-  $("newFolderSeed").checked = true;
   hideEl("folderModalErr");
   openModal("folderModal");
 }
@@ -859,7 +951,7 @@ function createFolder() {
     opening: $("newFolderOpening").value,
     payer: $("newFolderPayer").value,
     note: $("newFolderNote").value,
-    seed: $("newFolderSeed").checked
+    seed: false
   });
   S.folders.push(f);
   sortFolders();
@@ -872,6 +964,7 @@ function createFolder() {
 function openFolder(id) {
   S.activeId = id;
   S.tab = "dashboard";
+  navDo(() => navPush({ l: 1, id, tab: "dashboard", m: 0 }));
   S.selDep.clear();
   S.selExp.clear();
   S.filter = { deposit: { month: "", q: "" }, expense: { month: "", q: "" } };
@@ -883,9 +976,11 @@ function openFolder(id) {
 }
 
 function exitFolder() {
+  const depth = navState().d || 0;
   S.activeId = null;
   updateChrome();
   renderAll();
+  navGo(depth); // back to the home entry in one step
 }
 
 function fillFolderSettings() {
@@ -921,13 +1016,60 @@ function deleteFolder() {
   if (!confirm(`Delete folder "${f.name}" and its ${n} entries? This cannot be undone.`)) return;
   dropFolderLocal(f.id);
   store().deleteFolder(f);
-  S.activeId = null;
-  updateChrome();
-  renderAll();
+  exitFolder();
   toast("Folder deleted.");
 }
 
 /* --------------------------------- deposits --------------------------------- */
+const DR = { rows: [], seq: 0, editing: false };
+
+function depRowHtml(r, canRemove) {
+  return `<div class="item-card dep-row" data-rid="${r.rid}">
+    <div class="row-2 keep">
+      <div><label>Name</label><input type="text" list="payerDatalist" data-input="depRow" data-rid="${r.rid}" data-field="payer" value="${esc(r.payer)}" placeholder="Name" /></div>
+      <div><label>Amount</label><input type="number" min="0" step="0.01" inputmode="decimal" data-input="depRow" data-rid="${r.rid}" data-field="amount" value="${esc(r.amount)}" placeholder="0" /></div>
+    </div>
+    ${canRemove ? `<button class="btn btn-sec btn-sm" data-action="removeDepRow" data-rid="${r.rid}" style="margin-top:6px;">✕ Remove</button>` : ""}
+  </div>`;
+}
+
+function renderDepRows() {
+  const box = $("depRowsContainer");
+  if (!box) return;
+  const canRemove = !DR.editing && DR.rows.length > 1;
+  box.innerHTML = DR.rows.map((r) => depRowHtml(r, canRemove)).join("");
+  $("addDepRowBtn").classList.toggle("hidden", DR.editing);
+  recalcDepTotal();
+}
+
+function recalcDepTotal() {
+  const total = DR.rows.reduce((t, r) => t + (Number(r.amount) > 0 ? Number(r.amount) : 0), 0);
+  const n = DR.rows.filter((r) => Number(r.amount) > 0).length;
+  $("depSumTotal").textContent = "Total: " + fmtMoney(total);
+  if (!DR.editing) $("saveDepBtn").textContent = n > 1 ? `Save all (${n} entries)` : "Save";
+}
+
+function onDepRowInput(el) {
+  const r = DR.rows.find((x) => String(x.rid) === el.dataset.rid);
+  if (!r) return;
+  r[el.dataset.field] = el.value;
+  if (el.dataset.field === "amount") recalcDepTotal();
+}
+
+function addDepRow() {
+  DR.rows.push({ rid: ++DR.seq, payer: "", amount: "" });
+  renderDepRows();
+  const box = $("depRowsContainer");
+  const last = box.querySelector(".dep-row:last-child input");
+  if (last) last.focus();
+}
+
+function removeDepRow(d) {
+  if (DR.rows.length <= 1) return;
+  DR.rows = DR.rows.filter((r) => String(r.rid) !== d.rid);
+  renderDepRows();
+}
+
 function openDeposit(editId) {
   const f = getActive();
   if (!f) return;
@@ -935,9 +1077,15 @@ function openDeposit(editId) {
   S.editing = entry ? { type: "deposit", id: entry.id } : null;
   $("depTitle").textContent = entry ? `Edit ${entry.receiptNo}` : "New Deposit";
   $("saveDepBtn").textContent = entry ? "Update" : "Save";
+  $("saveDepBtn").disabled = false;
   $("depDate").value = entry ? entry.date : todayISO();
-  $("depPayer").value = entry ? entry.payer : f.defaultPayer || "Self";
-  $("depAmount").value = entry ? entry.amount : "";
+  const payers = new Set([f.defaultPayer || "Self"]);
+  f.deposits.forEach((d) => { if (d.payer) payers.add(d.payer); });
+  $("payerDatalist").innerHTML = [...payers].map((x) => `<option value="${esc(x)}"></option>`).join("");
+  DR.editing = !!entry;
+  DR.seq = 0;
+  DR.rows = [{ rid: ++DR.seq, payer: entry ? entry.payer : f.defaultPayer || "Self", amount: entry ? String(entry.amount) : "" }];
+  renderDepRows();
   initSelectNew("depCat", "depCatNew", f.depositCategories, entry ? entry.category : f.depositCategories[0], "Type new category name");
   initSelectNew("depMethod", "depMethodNew", f.paymentMethods, entry ? entry.method : pickDefault(f.paymentMethods, P.defMethod), "Type payment method (e.g. Cash, bKash, Bank)");
   hideEl("depMsg");
@@ -949,45 +1097,49 @@ function saveDeposit() {
   if (!f) return;
   hideEl("depMsg");
   const date = $("depDate").value || todayISO();
-  const payer = $("depPayer").value.trim() || f.defaultPayer || "Self";
   const cat = readSelectNew("depCat", "depCatNew");
   const method = readSelectNew("depMethod", "depMethodNew");
-  const amount = Number($("depAmount").value);
   if (!cat) return setMsg("depMsg", "err", "Please select or type a category.");
   if (!method) return setMsg("depMsg", "err", "Please select or type a payment method.");
-  if (!amount || amount <= 0) return setMsg("depMsg", "err", "Please enter a valid deposit amount.");
+  const defPayer = f.defaultPayer || "Self";
+  for (let i = 0; i < DR.rows.length; i++) {
+    const a = Number(DR.rows[i].amount);
+    if (!a || a <= 0) return setMsg("depMsg", "err", `Row ${i + 1}: please enter a valid amount.`);
+  }
 
   let changed = ensureInList(f.depositCategories, cat);
   changed = ensureInList(f.paymentMethods, method) || changed;
 
   const editing = S.editing && S.editing.type === "deposit" ? f.deposits.find((d) => d.id === S.editing.id) : null;
-  let entry;
   if (editing) {
-    entry = { ...editing, date, payer, category: cat, amount, method, updatedAt: new Date().toISOString() };
-  } else {
-    entry = normalizeEntry({
-      id: uid("dep"),
-      receiptNo: fmtReceipt("deposit", maxReceipt(f, "deposit") + 1),
-      date, payer, category: cat, amount, method,
-      status: CFG.ACTIVE,
-      createdAt: new Date().toISOString()
-    }, "deposit");
-  }
-  upsertLocal(f, entry);
-  store().saveEntries(f, [entry]);
-  if (changed) store().saveFolder(f);
-  renderAll();
-
-  if (editing) {
+    const r = DR.rows[0];
+    const entry = { ...editing, date, payer: (r.payer || "").trim() || defPayer, category: cat, amount: Number(r.amount), method, updatedAt: new Date().toISOString() };
+    upsertLocal(f, entry);
+    store().saveEntries(f, [entry]);
+    if (changed) store().saveFolder(f);
     S.editing = null;
     closeModal("depositModal");
+    renderAll();
     toast(`${entry.receiptNo} updated.`);
-  } else {
-    setMsg("depMsg", "ok", `Saved ${entry.receiptNo} on ${fmtDate(date)}.`);
-    $("depAmount").value = "";
-    initSelectNew("depCat", "depCatNew", f.depositCategories, cat);
-    initSelectNew("depMethod", "depMethodNew", f.paymentMethods, method);
+    return;
   }
+
+  $("saveDepBtn").disabled = true;
+  let n = maxReceipt(f, "deposit");
+  const base = Date.now();
+  const made = DR.rows.map((r, idx) => normalizeEntry({
+    id: uid("dep"),
+    receiptNo: fmtReceipt("deposit", ++n),
+    date, payer: (r.payer || "").trim() || defPayer, category: cat, amount: Number(r.amount), method,
+    status: CFG.ACTIVE,
+    createdAt: new Date(base + idx).toISOString()
+  }, "deposit"));
+  made.forEach((e) => upsertLocal(f, e));
+  store().saveEntries(f, made);
+  if (changed) store().saveFolder(f);
+  closeModal("depositModal");
+  renderAll();
+  toast(made.length === 1 ? `Saved ${made[0].receiptNo}.` : `Saved ${made.length} entries (${made[0].receiptNo} – ${made[made.length - 1].receiptNo}).`);
 }
 
 /* ---------------------------- expense entry (add) --------------------------- */
@@ -2043,6 +2195,12 @@ function renderAppSettings(f) {
       ? `<div class="btn-row"><button class="btn btn-sec btn-sm" data-action="pinChange">বদলান</button><button class="btn btn-danger btn-sm" data-action="pinOff">বন্ধ করুন</button></div>`
       : `<button class="btn btn-sm" data-action="pinSet">PIN সেট করুন</button>`,
       P.pinHash ? "অ্যাপ খুলতে ৪ সংখ্যার PIN লাগবে" : "অ্যাপ খুলতে ৪ সংখ্যার PIN লাগবে") +
+    (P.pinHash
+      ? srow("আঙুলের ছাপ", P.bioId
+          ? `<button class="btn btn-danger btn-sm" data-action="bioOff">বন্ধ করুন</button>`
+          : (BIO.avail ? `<button class="btn btn-sm" data-action="bioOn">চালু করুন</button>` : `<span class="hint">এই ডিভাইসে/ব্রাউজারে নেই</span>`),
+          P.bioId ? "PIN এর বদলে আঙুলের ছাপে খুলবে (PIN ব্যাকআপ থাকবে)" : "ফোনে আঙুলের ছাপ সেট করা থাকতে হবে")
+      : "") +
     `<div class="hint">PIN শুধু পর্দা আড়াল করে, ব্যাংকের মতো এনক্রিপশন নয়। ভুলে গেলে সাইন আউট করে আবার ঢুকতে হবে।</div>`;
 
   $("aboutSettings").innerHTML =
@@ -2180,14 +2338,74 @@ async function hashPin(pin) {
   }
 }
 
+/* ------------------------------- fingerprint -------------------------------- */
+const BIO = { avail: false, busy: false };
+const b64uEnc = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const b64uDec = (str) => {
+  const s2 = str.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((str.length + 3) % 4);
+  return Uint8Array.from(atob(s2), (c) => c.charCodeAt(0));
+};
+
+async function detectBio() {
+  try {
+    BIO.avail = !!(window.PublicKeyCredential && window.isSecureContext && navigator.credentials &&
+      (await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()));
+  } catch { BIO.avail = false; }
+}
+
+async function bioRegister() {
+  if (!BIO.avail || BIO.busy) return false;
+  BIO.busy = true;
+  try {
+    const cred = await navigator.credentials.create({
+      publicKey: {
+        challenge: crypto.getRandomValues(new Uint8Array(32)),
+        rp: { name: "Household Account", id: location.hostname },
+        user: { id: crypto.getRandomValues(new Uint8Array(16)), name: "household-user", displayName: "Household User" },
+        pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }],
+        authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "required", residentKey: "discouraged" },
+        timeout: 60000
+      }
+    });
+    P.bioId = b64uEnc(cred.rawId);
+    savePrefs();
+    return true;
+  } catch (e) {
+    console.warn("Fingerprint setup failed:", e);
+    return false;
+  } finally { BIO.busy = false; }
+}
+
+async function bioUnlock(auto) {
+  if (!P.bioId || !BIO.avail || BIO.busy) return;
+  BIO.busy = true;
+  try {
+    await navigator.credentials.get({
+      publicKey: {
+        challenge: crypto.getRandomValues(new Uint8Array(32)),
+        rpId: location.hostname,
+        allowCredentials: [{ type: "public-key", id: b64uDec(P.bioId), transports: ["internal"] }],
+        userVerification: "required",
+        timeout: 60000
+      }
+    });
+    if (LOCK.mode === "unlock") hideEl("lockView");
+  } catch (e) {
+    if (!auto) $("lockMsg").textContent = "আঙুলের ছাপ মেলেনি, PIN দিন";
+  } finally { BIO.busy = false; }
+}
+
 function showLock(mode, title, next) {
   LOCK.mode = mode; LOCK.buf = ""; LOCK.first = ""; LOCK.next = next || ""; LOCK.busy = false;
   $("lockTitle").textContent = title;
   $("lockMsg").textContent = "";
   $("lockForgot").classList.toggle("hidden", mode !== "unlock");
   $("lockCancel").classList.toggle("hidden", mode === "unlock");
+  const useBio = mode === "unlock" && !!P.bioId && BIO.avail;
+  $("lockBio").classList.toggle("hidden", !useBio);
   drawLockDots();
   showEl("lockView");
+  if (useBio) setTimeout(() => bioUnlock(true), 350);
 }
 
 function drawLockDots() {
@@ -2214,7 +2432,7 @@ async function lockStep(pin) {
     if ((await hashPin(pin)) !== P.pinHash) return bad("ভুল PIN, আবার চেষ্টা করুন");
     if (LOCK.mode === "unlock") { hideEl("lockView"); return; }
     if (LOCK.next === "off") {
-      P.pinHash = ""; P.pinSalt = ""; savePrefs(); hideEl("lockView"); renderAll(); toast("PIN বন্ধ হয়েছে।");
+      P.pinHash = ""; P.pinSalt = ""; P.bioId = ""; savePrefs(); hideEl("lockView"); renderAll(); toast("PIN বন্ধ হয়েছে।");
     } else showLock("set1", "নতুন PIN দিন");
     return;
   }
@@ -2244,7 +2462,7 @@ async function lockForgot() {
     try { localStorage.removeItem(CFG.LOCAL_KEY); localStorage.removeItem(CFG.LEGACY_LOCAL_KEY); } catch { /* ignore */ }
   }
   try { localStorage.removeItem(CFG.MODE_KEY); } catch { /* ignore */ }
-  P.pinHash = ""; P.pinSalt = ""; savePrefs();
+  P.pinHash = ""; P.pinSalt = ""; P.bioId = ""; savePrefs();
   location.reload();
 }
 
@@ -2295,6 +2513,10 @@ const ACTIONS = {
   editItem: (d) => openItemModal(getActive().items.find((i) => i.id === d.id)),
   delItem, saveItem, exportJson, importJson,
   setPref, togglePref, saveBudget, openRecurring, saveRecurring, delRecurring,
+  addDepRow, removeDepRow,
+  bioOn: async () => { if (await bioRegister()) { renderAll(); toast("আঙুলের ছাপ চালু হয়েছে।"); } else toast("আঙুলের ছাপ চালু করা যায়নি।"); },
+  bioOff: () => { P.bioId = ""; savePrefs(); renderAll(); toast("আঙুলের ছাপ বন্ধ হয়েছে।"); },
+  lockBio: () => bioUnlock(false),
   lockKey, lockForgot,
   lockCancel: () => hideEl("lockView"),
   pinSet: () => showLock("set1", "নতুন PIN দিন"),
@@ -2334,6 +2556,7 @@ const ON_CHANGE = {
 
 const ON_INPUT = {
   expRow: onExpRowInput,
+  depRow: onDepRowInput,
   expVat: () => recalcExpenseTotals(),
   filterMonth: (el) => { S.filter[el.dataset.type].month = el.value; renderLedgers(getActive()); },
   filterQ: (el) => { S.filter[el.dataset.type].q = el.value; renderLedgers(getActive()); }
@@ -2397,6 +2620,9 @@ async function boot() {
   applyPrefs();
   bindEvents();
   registerSW();
+  try { history.replaceState({ d: 0, l: 0, m: 0 }, ""); } catch { /* ignore */ }
+  window.addEventListener("popstate", onPopState);
+  await detectBio();
   if (P.pinHash) showLock("unlock", "PIN দিন");
   if (window.matchMedia) {
     const mq = window.matchMedia("(prefers-color-scheme: dark)");
